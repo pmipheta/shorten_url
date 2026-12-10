@@ -1,0 +1,7 @@
+# ให้ไฟล์ที่รันบน Linux ใช้ LF เสมอ (กัน error ^M ใน bash)
+* text=auto
+*.sh text eol=lf
+Dockerfile text eol=lf
+*.conf text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf

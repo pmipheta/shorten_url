@@ -1,0 +1,23 @@
+# dependencies
+node_modules/
+**/node_modules/
+
+# secrets
+.env
+.env.*
+!.env.example
+
+# runtime data
+certbot/
+backups/
+data/
+
+# logs
+*.log
+npm-debug.log*
+
+# editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

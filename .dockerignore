@@ -1,0 +1,31 @@
+# dependencies (ติดตั้งใหม่ใน image)
+node_modules
+**/node_modules
+
+# secrets
+.env
+.env.*
+!.env.example
+
+# git / editor
+.git
+.github
+.gitignore
+.gitattributes
+.vscode
+
+# ไม่เกี่ยวกับ image
+Dockerfile
+docker-compose.yml
+docker-compose.*.yml
+nginx
+scripts
+README.md
+*.md
+
+# logs / data
+*.log
+npm-debug.log*
+backups
+certbot
+data
