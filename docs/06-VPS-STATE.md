@@ -257,3 +257,87 @@ ssh -L 3001:127.0.0.1:3001 deployer@YOUR_VPS_IP
 | RAM | 8GB เพียงพอสำหรับ stack เรา (~500MB) |
 | Backup | อย่าเก็บ backup ไว้เครื่องเดียว — ใช้ rclone ขึ้น cloud |
 | Git repo | private → VPS ต้องมี deploy key/token |
+
+---
+
+## 8. ผล inspect จริง (2026-12-12) — เลือกทางที่ 2
+
+### 8.1 ข้อมูลที่ได้
+
+| หัวข้อ | ผล |
+|---|---|
+| Network ของ Traefik | **`host`** — Traefik รัน `network_mode: host` (ไม่ได้อยู่ใน bridge network ใด) |
+| Docker networks | `bridge`, `host`, `none`, `finance-app_default`, `hermes-workspace-furg_default`, `homelab_homelab` |
+| EntryPoints | `web` = :80, `websecure` = :443 |
+| Redirect | `web` → `websecure` (scheme https) เปิดอยู่แล้ว |
+| CertResolver | **`letsencrypt`** ใช้ HTTP-01 challenge ผ่าน entrypoint `web` |
+| ACME email | `admin@srv1971066.hstgr.cloud` |
+| ACME storage | volume `traefik_traefik-letsencrypt` → `/letsencrypt/acme.json` |
+| Docker provider | `exposedByDefault=false` → ทุก container ต้องใส่ `traefik.enable=true` เอง |
+| Static config | ไม่มีไฟล์ `traefik.yml` — ตั้งค่าผ่าน command flags ล้วน |
+| ตัวอย่าง labels | `gitea` / `uptime` ใช้ `routers.<name>`, `entrypoints=websecure`, `tls.certresolver=letsencrypt` |
+
+### 8.2 เหตุผลที่ไม่ต้องสร้าง external network
+
+เพราะ Traefik อยู่ใน **host network** จึงมองเห็น container ทุกตัวผ่าน IP ใน docker network ของมันอยู่แล้ว
+(พิสูจน์ได้จาก `homelab-gitea` ที่อยู่ network `homelab_homelab` แต่ Traefik route ให้ได้)
+→ `app` ของเราเก็บ network `web` เดิมไว้ได้ ไม่ต้องแก้เป็น external
+
+### 8.3 สิ่งที่เปลี่ยนใน `docker-compose.yml`
+
+- **ลบ** service `nginx` และ `certbot` (Traefik ทำแทน)
+- **ลบ** service `uptime-kuma` (ใช้ `homelab-uptime-kuma` ที่มีอยู่)
+- **เพิ่ม** `ports: 127.0.0.1:3000:3000` ให้ app (ไว้ health-check/debug ผ่าน tunnel)
+- **เพิ่ม** labels ให้ `app`:
+
+```yaml
+labels:
+  - "traefik.enable=true"
+  - "traefik.http.routers.shorten.rule=Host(`shorten.srv1971066.hstgr.cloud`)"
+  - "traefik.http.routers.shorten.entrypoints=websecure"
+  - "traefik.http.routers.shorten.tls.certresolver=letsencrypt"
+  - "traefik.http.services.shorten.loadbalancer.server.port=3000"
+```
+
+> ชื่อ router/service ต้องไม่ซ้ำกับของเดิม — ใช้ `shorten` ซึ่งยังไม่มีใครใช้
+
+### 8.4 DNS
+
+`shorten.srv1971066.hstgr.cloud` resolve ไป VPS แล้ว (wildcard `*.srv1971066.hstgr.cloud`)
+ไม่ต้องเพิ่ม A record — Traefik จะขอ certificate เองเมื่อมี request แรก
+
+### 8.5 ขั้นตอน deploy
+
+```bash
+cd /opt/shorten_url
+git pull origin main
+
+# ตั้ง APP_URL ใน .env
+grep -q '^APP_URL=' .env \
+  && sed -i 's|^APP_URL=.*|APP_URL=https://shorten.srv1971066.hstgr.cloud|' .env \
+  || echo 'APP_URL=https://shorten.srv1971066.hstgr.cloud' >> .env
+
+docker compose up -d --build --remove-orphans
+docker compose ps
+docker compose logs -f app
+```
+
+> `--remove-orphans` จำเป็นเพราะ compose ใหม่ลบ service `nginx`/`certbot`/`uptime-kuma`
+> ออกแล้ว ต้องเก็บ container เก่าที่ค้างอยู่ทิ้ง
+
+ตรวจสอบ:
+
+```bash
+curl -s localhost:3000/health
+curl -sI https://shorten.srv1971066.hstgr.cloud/health
+```
+
+### 8.6 ข้อควรระวัง
+
+| เรื่อง | รายละเอียด |
+|---|---|
+| Router name | ต้องไม่ชนกับ router อื่นใน Traefik (`gitea`, `uptime`, ...) |
+| `traefik.enable` | ลืมใส่ = Traefik มองไม่เห็น container |
+| Certificate ครั้งแรก | อาจใช้เวลา ~10–60 วินาที และต้องเข้าถึง port 80 จากอินเทอร์เน็ตได้ |
+| อย่า publish 80/443 | app ไม่ต้อง publish พอร์ตเหล่านั้น |
+| Logs | `docker compose logs traefik-traefik-1` ดู error ของ ACME ได้ถ้าอยากละเอียด |

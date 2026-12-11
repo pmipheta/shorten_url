@@ -1,6 +1,6 @@
 # shorten.url
 
-URL shortener แบบ full stack — Express + PostgreSQL + Redis + Nginx + Docker Compose
+URL shortener แบบ full stack — Express + PostgreSQL + Redis + Traefik + Docker Compose
 โปรเจกต์สำหรับฝึกและใช้ใส่ resume (self-hosted production stack)
 
 ## 📚 เอกสารประกอบ
@@ -24,9 +24,9 @@ URL shortener แบบ full stack — Express + PostgreSQL + Redis + Nginx + Do
                 Internet
                    │
               ┌────▼─────┐
-              │  Nginx   │  80 / 443 + Let's Encrypt
+              │ Traefik  │  80 / 443 + Let's Encrypt (มีอยู่แล้วบน VPS)
               └────┬─────┘
-                   │ (docker network "web")
+                   │ docker network
         ┌──────────▼──────────┐
         │      app :3000      │  Express
         └───┬─────────────┬───┘
@@ -35,8 +35,8 @@ URL shortener แบบ full stack — Express + PostgreSQL + Redis + Nginx + Do
       │ Postgres │   │  Redis   │  cache 1 ชม.
       └──────────┘   └──────────┘
 
-  Uptime Kuma (127.0.0.1:3001) — monitoring
-  Certbot — ต่ออายุ certificate อัตโนมัติ
+  Uptime Kuma (homelab) — monitoring ผ่าน SSH tunnel :3001
+  Traefik จัดการ certificate ให้อัตโนมัติ (ไม่ต้องมี certbot ใน repo)
 ```
 
 ## โครงสร้างไฟล์
@@ -46,7 +46,6 @@ shorten_url/
 ├── app/
 │   ├── package.json
 │   └── server.js
-├── nginx/default.conf
 ├── scripts/backup.sh
 ├── .github/workflows/deploy.yml
 ├── Dockerfile
@@ -78,16 +77,16 @@ docker compose up -d --build
 docker compose ps
 ```
 
-เปิด http://localhost
+เปิด http://localhost:3000 (พอร์ตผูกกับ `127.0.0.1` เท่านั้น)
 
 ทดสอบ API:
 
 ```bash
-curl -s -X POST http://localhost/shorten \
+curl -s -X POST http://localhost:3000/shorten \
   -H 'Content-Type: application/json' \
   -d '{"url":"https://www.google.com"}'
 
-curl -I http://localhost/<code>
+curl -I http://localhost:3000/<code>
 ```
 
 ## Deploy บน VPS
@@ -103,29 +102,38 @@ cd /opt/shorten_url
 
 # 3. สร้าง .env
 cp .env.example .env
-nano .env            # ตั้งรหัสผ่านจริง
+nano .env            # ตั้งรหัสผ่านจริง + APP_URL=https://shorten.srv1971066.hstgr.cloud
 
 # 4. รัน
-docker compose up -d --build
+docker compose up -d --build --remove-orphans
 docker compose ps
 docker compose logs -f app
 ```
 
-## เปิด HTTPS (Let's Encrypt)
+## HTTPS (Traefik + Let's Encrypt)
+
+repo นี้ **ไม่มี nginx/certbot** — ใช้ Traefik ที่มีอยู่บน VPS เป็น reverse proxy
+โดยประกาศผ่าน labels ใน `docker-compose.yml`:
+
+```yaml
+labels:
+  - "traefik.enable=true"
+  - "traefik.http.routers.shorten.rule=Host(`shorten.srv1971066.hstgr.cloud`)"
+  - "traefik.http.routers.shorten.entrypoints=websecure"
+  - "traefik.http.routers.shorten.tls.certresolver=letsencrypt"
+  - "traefik.http.services.shorten.loadbalancer.server.port=3000"
+```
+
+- Traefik ขอ certificate ให้อัตโนมัติเมื่อมี request แรกเข้ามาที่โดเมน
+- HTTP → HTTPS redirect ถูกตั้งไว้ที่ Traefik แล้ว (entrypoint `web`)
+- certificate เก็บใน volume `traefik_traefik-letsencrypt` และ renew เอง
+- เปลี่ยนโดเมน: แก้ `Host(...)` ใน label แล้ว `docker compose up -d`
+
+ตรวจสอบ:
 
 ```bash
-# 1. ขอ certificate ครั้งแรก
-docker compose run --rm certbot certonly \
-  --webroot -w /var/www/certbot \
-  -d app.example.com \
-  --email you@example.com --agree-tos --no-eff-email
-
-# 2. แก้ nginx/default.conf ตามคอมเมนต์ในไฟล์ (เปิด block 443)
-docker compose exec nginx nginx -t
-docker compose exec nginx nginx -s reload
-
-# 3. ทดสอบการต่ออายุ
-docker compose run --rm certbot renew --dry-run
+curl -sI https://shorten.srv1971066.hstgr.cloud/health
+echo | openssl s_client -connect shorten.srv1971066.hstgr.cloud:443 -servername shorten.srv1971066.hstgr.cloud 2>/dev/null | openssl x509 -noout -dates
 ```
 
 ## Backup
@@ -148,7 +156,7 @@ gunzip -c /opt/backups/shorten_url/db-XXXX.sql.gz \
 
 ## Monitoring
 
-Uptime Kuma ผูกกับ `127.0.0.1:3001` เพื่อไม่ให้เปิดสู่อินเทอร์เน็ต
+ใช้ `homelab-uptime-kuma` ที่มีอยู่แล้วบน VPS (ไม่รันตัวใหม่)
 เข้าใช้งานผ่าน SSH tunnel:
 
 ```bash
@@ -156,7 +164,7 @@ ssh -L 3001:127.0.0.1:3001 deployer@YOUR_VPS_IP
 # แล้วเปิด http://localhost:3001
 ```
 
-สร้าง monitor ชี้ไปที่ `https://app.example.com/health` ทุก 60 วินาที
+สร้าง monitor ชี้ไปที่ `https://shorten.srv1971066.hstgr.cloud/health` ทุก 60 วินาที
 
 ## CI/CD (GitHub Actions)
 
@@ -186,7 +194,7 @@ docker stats                     # ดูการใช้ CPU/RAM
 
 - `.env` ไม่ขึ้น git (อยู่ใน `.gitignore` และ `.dockerignore`)
 - container รันด้วย `USER node` (ไม่ใช่ root)
-- เฉพาะ Nginx ที่เปิดพอร์ต 80/443 — app/db/redis อยู่แต่ใน docker network
+- เฉพาะ Traefik ที่เปิดพอร์ต 80/443 — app ผูกแค่ `127.0.0.1:3000`, db/redis อยู่แต่ใน docker network
 - Redis ไม่มีรหัสผ่าน แต่ไม่ถูก expose ออกนอก — ถ้าต้องการเพิ่ม ใช้ `--requirepass`
 - UFW: เปิดเฉพาะ 22, 80, 443
 
@@ -202,6 +210,6 @@ docker stats                     # ดูการใช้ CPU/RAM
 
 ## Resume bullets (ตัวอย่าง)
 
-> Built and deployed a containerized URL shortener on a VPS (Docker Compose, Express, PostgreSQL, Redis, Nginx) with automated HTTPS via Let's Encrypt, nightly database backups, Uptime Kuma monitoring, and GitHub Actions CI/CD for zero-downtime deploys.
+> Built and deployed a containerized URL shortener on a VPS (Docker Compose, Express, PostgreSQL, Redis, Traefik) with automated HTTPS via Let's Encrypt, nightly database backups, Uptime Kuma monitoring, and GitHub Actions CI/CD for zero-downtime deploys.
 
 > Implemented a Redis write-through cache with graceful degradation so redirects still work if the cache layer is unavailable.

@@ -31,8 +31,7 @@
                        │
                  ┌─────▼─────┐
                  │  Traefik  │  ← มีอยู่แล้วบน VPS (จอง 80/443)
-                 │  หรือ     │
-                 │  Nginx    │  ← ในเครื่องที่ไม่มี Traefik
+                 │ (host net)│  จัดการ HTTPS ให้อัตโนมัติ
                  └─────┬─────┘
                        │ docker network
             ┌──────────▼───────────┐
@@ -44,8 +43,8 @@
           │  (ถาวร)   │   │  (cache) │
           └───────────┘   └──────────┘
 
-  Certbot        — ต่ออายุ SSL (ถ้าใช้ Nginx)
-  Uptime Kuma    — monitoring (มีอยู่แล้วบน VPS)
+  Traefik        — reverse proxy + Let's Encrypt (auto renew)
+  Uptime Kuma    — monitoring (homelab-uptime-kuma บน VPS)
   GitHub Actions — CI/CD
 ```
 
@@ -59,7 +58,7 @@
 | Web framework | Express 4 | routing, middleware |
 | Database | PostgreSQL 16 | เก็บลิงก์ถาวร |
 | Cache | Redis 7 | cache การ redirect |
-| Reverse proxy | Nginx / Traefik | รับ traffic, TLS |
+| Reverse proxy | Traefik (บน VPS) | รับ traffic, TLS อัตโนมัติผ่าน labels |
 | TLS | Let's Encrypt | HTTPS ฟรี |
 | Container | Docker + Compose v2 | แพ็กและจัดการ service |
 | Monitoring | Uptime Kuma | แจ้งเตือนเมื่อล่ม |
@@ -96,7 +95,6 @@ shorten_url/
 │   ├── package.json
 │   ├── package-lock.json
 │   └── server.js              ← backend + frontend ทั้งหมด
-├── nginx/default.conf         ← reverse proxy config
 ├── scripts/backup.sh          ← pg_dump + retention
 ├── docs/                      ← ชุดเอกสารนี้
 ├── .github/workflows/deploy.yml
@@ -112,7 +110,7 @@ shorten_url/
 
 ---
 
-## สถานะปัจจุบัน (อัปเดต 2026-12-11)
+## สถานะปัจจุบัน (อัปเดต 2026-12-12)
 
 | Phase | รายละเอียด | สถานะ |
 |---|---|---|
@@ -120,21 +118,28 @@ shorten_url/
 | 1 | Hardening: user, SSH, UFW, fail2ban, swap | ✅ ครบ |
 | 2 | ติดตั้ง Docker + Compose | ✅ |
 | 3 | เขียนแอป + push GitHub | ✅ (commit `516bf4d`) |
-| 4 | Deploy บน VPS | ⬜ **กำลังทำ** |
-| 5 | Nginx/domain | ⬜ (ติดปัญหา Traefik) |
-| 6 | HTTPS | ⬜ |
-| 7 | Monitoring | ⬜ (มี Kuma อยู่แล้ว) |
+| 4 | Deploy บน VPS | 🟡 compose พร้อม (Traefik labels) — รอ `up -d` |
+| 5 | Reverse proxy / domain | ✅ เลือก Traefik + ตั้ง labels + DNS พร้อม |
+| 6 | HTTPS | 🟡 Traefik ขอ cert อัตโนมัติ — รอ request แรก |
+| 7 | Monitoring | ⬜ (ใช้ `homelab-uptime-kuma` ที่มีอยู่) |
 | 8 | Backup + cron | ⬜ |
 | 9 | CI/CD | ⬜ (ไฟล์พร้อม) |
-| 10 | Polish + README | ⬜ |
+| 10 | Polish + README/docs | ⬜ (docs ยังมีบางส่วนอ้าง Nginx) |
 
 ---
 
-## สิ่งที่ต้องตัดสินใจก่อน Phase 4
+## การตัดสินใจเรื่อง reverse proxy (2026-12-12)
 
-บน VPS มี **Traefik** จองพอร์ต 80/443 อยู่แล้ว → ต้องเลือก:
+เลือก **ทางที่ 2: ใช้ Traefik ที่มีอยู่บน VPS** (ไม่หยุด/ไม่แตะ service เดิม)
 
-- **ทางที่ 1:** เปลี่ยน Nginx ไปพอร์ต 8080 (เร็ว แต่ไม่มี HTTPS)
-- **ทางที่ 2:** ใช้ Traefik ที่มีอยู่เป็น reverse proxy (ถูกต้อง ได้ HTTPS)
+สิ่งที่ inspect แล้วพบ:
 
-รายละเอียดทั้งหมดอยู่ใน [`06-VPS-STATE.md`](06-VPS-STATE.md)
+| รายการ | ค่าจริง |
+|---|---|
+| Traefik network mode | `host` (ไม่ต้อง join network) |
+| EntryPoint | `websecure` (:443), `web` (:80 + redirect) |
+| CertResolver | `letsencrypt` (HTTP-01 challenge) |
+| exposedByDefault | `false` → ต้องใส่ `traefik.enable=true` |
+| โดเมน | `shorten.srv1971066.hstgr.cloud` (DNS ชี้แล้ว) |
+
+รายละเอียดผล inspect ทั้งหมดอยู่ใน [`06-VPS-STATE.md`](06-VPS-STATE.md) หัวข้อ 8
