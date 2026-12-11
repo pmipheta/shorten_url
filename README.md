@@ -3,6 +3,21 @@
 URL shortener แบบ full stack — Express + PostgreSQL + Redis + Nginx + Docker Compose
 โปรเจกต์สำหรับฝึกและใช้ใส่ resume (self-hosted production stack)
 
+## 📚 เอกสารประกอบ
+
+ชุดเอกสารสรุปทุกอย่าง (แนวคิด, runbook, คำสั่ง, error, สภาพ VPS, คำถามสัมภาษณ์) อยู่ใน [`docs/`](docs/README.md)
+
+| ไฟล์ | เนื้อหา |
+|---|---|
+| [docs/01-OVERVIEW.md](docs/01-OVERVIEW.md) | ภาพรวม + สถาปัตยกรรม + สถานะ |
+| [docs/02-RUNBOOK.md](docs/02-RUNBOOK.md) | ขั้นตอน Phase 0–10 |
+| [docs/03-CONCEPTS.md](docs/03-CONCEPTS.md) | ความรู้พื้นฐาน |
+| [docs/04-COMMANDS.md](docs/04-COMMANDS.md) | ชีตคำสั่ง |
+| [docs/05-TROUBLESHOOTING.md](docs/05-TROUBLESHOOTING.md) | error + วิธีแก้ |
+| [docs/06-VPS-STATE.md](docs/06-VPS-STATE.md) | สภาพเครื่องจริง + Traefik |
+| [docs/07-CODE-EXPLAINED.md](docs/07-CODE-EXPLAINED.md) | อธิบายโค้ด |
+| [docs/08-RESUME.md](docs/08-RESUME.md) | resume + สัมภาษณ์ |
+
 ## สถาปัตยกรรม
 
 ```
