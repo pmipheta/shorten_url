@@ -118,9 +118,9 @@ shorten_url/
 | 1 | Hardening: user, SSH, UFW, fail2ban, swap | ✅ ครบ |
 | 2 | ติดตั้ง Docker + Compose | ✅ |
 | 3 | เขียนแอป + push GitHub | ✅ (commit `516bf4d`) |
-| 4 | Deploy บน VPS | 🟡 compose พร้อม (Traefik labels) — รอ `up -d` |
-| 5 | Reverse proxy / domain | ✅ เลือก Traefik + ตั้ง labels + DNS พร้อม |
-| 6 | HTTPS | 🟡 Traefik ขอ cert อัตโนมัติ — รอ request แรก |
+| 4 | Deploy บน VPS | ✅ (`shorten-app-1` healthy, 2026-12-12) |
+| 5 | Reverse proxy / domain | ✅ Traefik + labels + DNS พร้อม |
+| 6 | HTTPS | ✅ cert ออกอัตโนมัติ, HTTP→HTTPS redirect ทำงาน |
 | 7 | Monitoring | ⬜ (ใช้ `homelab-uptime-kuma` ที่มีอยู่) |
 | 8 | Backup + cron | ⬜ |
 | 9 | CI/CD | ⬜ (ไฟล์พร้อม) |

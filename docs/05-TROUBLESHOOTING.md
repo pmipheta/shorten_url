@@ -223,35 +223,41 @@ docker compose exec db psql -U shorten -d shorten -c "SELECT 1"
 
 ---
 
-## 12. `502 Bad Gateway`
+## 12. `404 page not found` หรือ `502 Bad Gateway` จาก Traefik
 
-**สาเหตุ:** reverse proxy ต่อ app ไม่ได้
+**สาเหตุ:**
+- `404` = Traefik ไม่เห็น router (label ไม่ครบ / provider ต่อ Docker ไม่ได้)
+- `502` = เห็น router แต่ต่อ backend ไม่ได้ (container ล่ม / พอร์ตผิด)
 
 **แก้:**
 ```bash
-docker compose ps              # app Up ไหม
+docker compose ps                              # app Up/healthy ไหม
 docker compose logs app
-docker compose exec nginx nginx -t
+docker inspect shorten-app-1 --format '{{json .Config.Labels}}'   # label ครบไหม
+docker logs traefik-traefik-1 --tail 50        # provider error?
 ```
 
-ตรวจว่า `proxy_pass` ชี้ถูกพอร์ต (app ฟัง 3000)
+ตรวจว่า label `loadbalancer.server.port=3000` ตรงกับพอร์ตที่ app ฟัง
 
 ---
 
-## 13. HTTPS ยังไม่ทำงาน / certificate ไม่ต่ออายุ
+## 13. HTTPS ยังไม่ทำงาน / certificate ไม่ออก
 
 **สาเหตุ:**
 - DNS ยังไม่ชี้มา
-- พอร์ต 80 ถูกบล็อก/ถูกจอง (ACME ต้องใช้ 80)
-- โดเมนผิด
+- พอร์ต 80 ถูกบล็อก (ACME HTTP-01 ต้องใช้ 80)
+- Traefik มองไม่เห็น router (label / provider)
+- ชื่อ `certresolver` ใน label ไม่ตรงกับที่ตั้งใน Traefik
 
 **แก้:**
 ```bash
-dig +short s.example.com          # ต้องได้ IP ของ VPS
-curl -I http://s.example.com/.well-known/acme-challenge/test
-docker compose run --rm certbot renew --dry-run
-sudo ufw status | grep 80
+dig +short shorten.srv1971066.hstgr.cloud   # ต้องได้ IP ของ VPS
+sudo ufw status | grep -E '80|443'
+docker logs traefik-traefik-1 --tail 80     # ดู ACME error
+docker inspect shorten-app-1 --format '{{json .Config.Labels}}'
 ```
+
+ถ้าเห็น cert default ของ Traefik แปลว่ายังไม่มีการออก cert ให้โดเมนนั้น
 
 ---
 
@@ -285,6 +291,38 @@ cat ~/.ssh/github_deploy.pub   # ไปใส่ใน repo → Settings → Dep
 
 ---
 
+## 16. Traefik ขึ้น 404 + cert default หลัง Docker restart
+
+**อาการ:**
+- เปิด HTTPS แล้วได้ `404 page not found`
+- certificate เป็นตัว default ของ Traefik (browser ไม่เชื่อถือ)
+- `docker logs traefik-traefik-1` ขึ้น:
+
+```text
+Cannot connect to the Docker daemon at unix:///var/run/docker.sock
+```
+
+**สาเหตุ:** Docker daemon restart แล้วสร้าง `docker.sock` ใหม่ แต่ container Traefik ยัง mount ชี้ inode เก่า → provider มองไม่เห็น container ใดเลย (router เดิมยังอยู่จาก cache แต่ router ใหม่ไม่ถูกเพิ่ม)
+
+**แก้:**
+```bash
+docker restart traefik-traefik-1
+sleep 5
+docker logs traefik-traefik-1 --tail 20
+curl -sI https://shorten.srv1971066.hstgr.cloud/health
+```
+
+ถ้ายังไม่หาย ให้ recreate container (mount จะถูกสร้างใหม่):
+
+```bash
+cd /docker/traefik
+docker compose up -d --force-recreate
+```
+
+> ⚠️ ห้าม `systemctl restart docker` เพราะจะกระทบ gitea / uptime-kuma / finance / hermes ทั้งหมด
+
+---
+
 ## ตารางสรุป error → คำตอบสั้น
 
 | Error | แก้ |
@@ -301,7 +339,9 @@ cat ~/.ssh/github_deploy.pub   # ไปใส่ใน repo → Settings → Dep
 | `npm ci: no lock file` | `npm install --package-lock-only` |
 | `^M bad interpreter` | `sed -i 's/\r$//' file.sh` |
 | restart loop | ดู `logs app`, ตรวจ `.env` |
-| `502 Bad Gateway` | app ไม่ขึ้น / พอร์ตผิด |
-| certbot fail | DNS / พอร์ต 80 / โดเมน |
+| `502 Bad Gateway` (Traefik) | app ไม่ขึ้น / พอร์ตใน label ผิด |
+| `404 page not found` (Traefik) | label ไม่ครบ / provider ต่อ Docker ไม่ได้ |
+| cert ไม่ออก | DNS / พอร์ต 80 / `certresolver` ชื่อผิด |
+| Traefik 404 หลัง Docker restart | `docker restart traefik-traefik-1` |
 | push rejected | `git pull --rebase` |
 | clone private ไม่ได้ | token / deploy key |
