@@ -9,8 +9,7 @@
 | `app/server.js` | JavaScript (Node.js) | backend + หน้าเว็บ |
 | `app/package.json` | JSON | dependency + `type: module` |
 | `Dockerfile` | Dockerfile | สร้าง image (multi-stage) |
-| `docker-compose.yml` | YAML | นิยาม 6 services |
-| `nginx/default.conf` | Nginx | reverse proxy + TLS |
+| `docker-compose.yml` | YAML | นิยาม 3 services + Traefik labels |
 | `scripts/backup.sh` | Bash | pg_dump + retention |
 | `.env` | dotenv | secrets (ไม่ commit) |
 
@@ -231,12 +230,12 @@ CMD ["node", "server.js"]
 
 | service | image | หน้าที่ |
 |---|---|---|
-| app | build . | Express |
+| app | build . | Express + Traefik labels |
 | db | postgres:16-alpine | ฐานข้อมูล |
 | redis | redis:7-alpine | cache |
-| nginx | nginx:alpine | reverse proxy |
-| certbot | certbot/certbot | ต่ออายุ SSL |
-| uptime-kuma | louislam/uptime-kuma:1 | monitoring |
+
+> reverse proxy ไม่ได้อยู่ใน compose นี้ — ใช้ **Traefik ที่รันอยู่บน VPS** (`/docker/traefik`)
+> ส่วน monitoring ใช้ **homelab-uptime-kuma** ที่มีอยู่แล้ว
 
 จุดสำคัญ:
 
@@ -264,30 +263,36 @@ volumes:
 
 ---
 
-## 4. `nginx/default.conf`
+## 4. Traefik labels (แทน `nginx/default.conf`)
 
-```nginx
-upstream shorten_app { server app:3000; }
+reverse proxy ของโปรเจกต์นี้คือ **Traefik ที่รันอยู่บน VPS** — เราไม่ต้องมี nginx/certbot
+ตั้งค่าผ่าน labels บน service `app`:
 
-server {
-    listen 80;
-    server_name _;
-    location /.well-known/acme-challenge/ { root /var/www/certbot; }
-    location / {
-        proxy_pass http://shorten_app;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-    }
-}
+```yaml
+labels:
+  - "traefik.enable=true"
+  - "traefik.http.routers.shorten.rule=Host(`shorten.srv1971066.hstgr.cloud`)"
+  - "traefik.http.routers.shorten.entrypoints=websecure"
+  - "traefik.http.routers.shorten.tls.certresolver=letsencrypt"
+  - "traefik.http.services.shorten.loadbalancer.server.port=3000"
 ```
 
-- `upstream app:3000` ใช้ชื่อ service (Docker DNS)
-- `X-Forwarded-Proto` → ให้ Express รู้ว่า https
-- ACME location → ให้ certbot challenge ผ่าน
+| label | หน้าที่ |
+|---|---|
+| `traefik.enable=true` | ให้ Traefik สนใจ container นี้ (เพราะ `exposedByDefault=false`) |
+| `routers.shorten.rule` | จับ request ที่ Host ตรงกับโดเมน |
+| `routers.shorten.entrypoints` | รับที่พอร์ต 443 (`websecure`) |
+| `routers.shorten.tls.certresolver` | ขอ cert อัตโนมัติผ่าน ACME resolver ชื่อ `letsencrypt` |
+| `services.shorten.loadbalancer.server.port` | พอร์ต **ภายใน container** (3000) |
 
-Block 443 มีคอมเมนต์ไว้ เปิดหลังได้ certificate
+จุดสำคัญ:
+
+- Traefik อยู่ `network_mode: host` → อ่าน label ผ่าน Docker socket แล้วต่อตรงไปที่ IP ของ container
+- certificate ขอ/ต่ออายุอัตโนมัติ (ACME HTTP-01 ผ่านพอร์ต 80) — ไม่ต้องใช้ certbot
+- เปลี่ยนโดเมน = แก้ `Host(...)` แล้ว `docker compose up -d`
+- `X-Forwarded-*` จัดการโดย Traefik; Express ตั้ง `trust proxy` ไว้แล้ว
+
+ทำไมไม่ใช้ nginx: ซ้ำหน้าที่ + แย่งพอร์ต 80/443 กับ Traefik ที่มีอยู่ และต้องดูแล cert เอง
 
 ---
 

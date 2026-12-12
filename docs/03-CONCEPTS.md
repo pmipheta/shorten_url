@@ -197,7 +197,7 @@ Container = ตัวที่รันจริง (เขียนได้)
 | ชนิด | ตัวอย่าง | เหมาะกับ |
 |---|---|---|
 | named volume | `pgdata:/var/lib/postgresql/data` | database |
-| bind mount | `./nginx/conf:/etc/nginx/...` | config |
+| bind mount | `./config:/app/config` | config |
 
 Named volume เก็บที่ `/var/lib/docker/volumes/<project>_<name>/_data`
 
@@ -270,12 +270,12 @@ docker compose down -v       # ⚠️ ลบ volume ด้วย
 
 ---
 
-## 10. Reverse Proxy (Nginx / Traefik)
+## 10. Reverse Proxy (Traefik)
 
 **ทำหน้าที่:** รับ traffic ที่พอร์ต 80/443 แล้วส่งต่อให้ container ข้างใน
 
 ```
-Internet → Nginx:443 → app:3000
+Internet → Traefik:443 → app:3000
 ```
 
 **ทำไมต้องมี:**
@@ -283,7 +283,29 @@ Internet → Nginx:443 → app:3000
 - จัดการ TLS ที่เดียว
 - หลาย service ใช้ 80/443 ร่วมกันได้ (แยกตาม domain)
 
-### Nginx
+### Traefik ตั้งค่าด้วย labels
+
+Traefik อ่าน label ของ container ผ่าน Docker socket แล้วสร้าง router/service ให้อัตโนมัติ:
+
+```yaml
+labels:
+  - "traefik.enable=true"
+  - "traefik.http.routers.shorten.rule=Host(`shorten.srv1971066.hstgr.cloud`)"
+  - "traefik.http.routers.shorten.entrypoints=websecure"
+  - "traefik.http.routers.shorten.tls.certresolver=letsencrypt"
+  - "traefik.http.services.shorten.loadbalancer.server.port=3000"
+```
+
+| คำ | ความหมาย |
+|---|---|
+| EntryPoint | ประตูรับ traffic (`web`=80, `websecure`=443) |
+| Router | กฎว่า request ไหนไป service ไหน |
+| Service | ปลายทาง + พอร์ตภายใน container |
+| CertResolver | ชุดตั้งค่าขอ certificate (เช่น `letsencrypt`) |
+
+**Static vs dynamic config:** entrypoint/certresolver ตั้งตอนรัน Traefik (static) ส่วน router/service มาจาก labels (dynamic — เปลี่ยนแล้วมีผลทันที)
+
+### ถ้าใช้ Nginx (ทางเลือก)
 
 ```nginx
 location / {
@@ -296,25 +318,22 @@ location / {
 
 `X-Forwarded-Proto` ทำให้แอปรู้ว่าผู้ใช้เข้ามาแบบ https (ต้องตั้ง `trust proxy` ใน Express ด้วย)
 
-### Traefik
-
-ใช้ **labels** แทนไฟล์ config:
-
-```yaml
-labels:
-  - "traefik.enable=true"
-  - "traefik.http.routers.app.rule=Host(`s.example.com`)"
-  - "traefik.http.services.app.loadbalancer.server.port=3000"
-```
-
 ---
 
-## 11. Let's Encrypt / Certbot
+## 11. Let's Encrypt / ACME
 
 ใบรับรอง SSL ฟรี อายุ 90 วัน ต่ออายุอัตโนมัติ
 
 **HTTP-01 challenge:** เซิร์ฟเวอร์ Let's Encrypt จะเรียก `http://domain/.well-known/acme-challenge/...` ผ่านพอร์ต 80
 → **จึงต้องเปิดพอร์ต 80 ไว้เสมอ**
+
+**ACME** คือโปรโตคอลที่ใช้ขอ cert อัตโนมัติ (Let's Encrypt คือ CA ที่รองรับ ACME)
+**CertResolver** คือชุดตั้งค่า ACME ที่ตั้งชื่อไว้ใน Traefik เช่น `letsencrypt`
+
+ในโปรเจกต์นี้ Traefik ขอ/ต่ออายุ cert เองเมื่อมี router ที่อ้าง `tls.certresolver`
+ไม่ต้องมี certbot และไม่ต้องตั้ง cron ต่ออายุ
+
+ถ้าใช้ Nginx + Certbot (ทางเลือก):
 
 ```bash
 certbot certonly --webroot -w /var/www/certbot -d s.example.com

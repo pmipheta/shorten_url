@@ -171,6 +171,8 @@ ports:
 
 ดูรายละเอียดใน [`06-VPS-STATE.md`](06-VPS-STATE.md)
 
+> **ในโปรเจกต์นี้เลือกทางที่ 2 แล้ว** — compose ไม่มี nginx/certbot ใช้ Traefik labels แทน
+
 ---
 
 ## 9. `npm ci` fail: `package-lock.json not found`

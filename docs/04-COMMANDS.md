@@ -231,9 +231,11 @@ docker compose down                   # ข้อมูลอยู่
 docker compose down -v                # ⚠️ ลบ volume
 docker compose exec app sh
 docker compose exec db psql -U shorten -d shorten
-docker compose exec nginx nginx -t
-docker compose exec nginx nginx -s reload
-docker compose run --rm certbot renew --dry-run
+
+# Traefik (อยู่นอก compose นี้)
+docker logs traefik-traefik-1 --tail 50
+docker restart traefik-traefik-1
+curl -sI https://shorten.srv1971066.hstgr.cloud/health
 ```
 
 ---
@@ -278,13 +280,24 @@ docker compose exec redis redis-cli info stats
 
 ---
 
-## Nginx
+## Traefik
 
 ```bash
-docker compose exec nginx nginx -t
-docker compose exec nginx nginx -s reload
-docker compose exec nginx nginx -v
-curl -I http://localhost
+docker logs traefik-traefik-1 --tail 50
+docker restart traefik-traefik-1
+docker inspect traefik-traefik-1 --format '{{json .Config.Cmd}}'
+docker inspect shorten-app-1 --format '{{json .Config.Labels}}'
+curl -sI https://shorten.srv1971066.hstgr.cloud/health
+```
+
+## Backup / cron
+
+```bash
+/opt/shorten_url/scripts/backup.sh
+ls -lh /opt/backups/shorten_url/
+crontab -l
+crontab -e
+tail -f /home/deployer/shorten-backup.log
 ```
 
 ---

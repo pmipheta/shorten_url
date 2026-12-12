@@ -50,7 +50,7 @@ docker compose ps
 |---|---|
 | ชื่อโปรเจกต์ | shorten.url |
 | Repo | `https://github.com/pmipheta/shorten_url` (private) |
-| Stack | Node.js 20 + Express, PostgreSQL 16, Redis 7, Nginx, Docker Compose |
+| Stack | Node.js 20 + Express, PostgreSQL 16, Redis 7, Traefik (บน VPS), Docker Compose |
 | VPS | `srv1971066` (8GB RAM, 4GB swap, 96GB disk) |
-| โดเมน | ยังไม่ได้ตั้ง |
-| สถานะ | Phase 1–3 เสร็จ / Phase 4 (deploy) กำลังทำ |
+| โดเมน | `shorten.srv1971066.hstgr.cloud` |
+| สถานะ | Phase 1–9 เสร็จ — เว็บออนไลน์, HTTPS, backup, monitoring, CI/CD ครบ |

@@ -123,8 +123,8 @@ shorten_url/
 | 6 | HTTPS | ✅ cert ออกอัตโนมัติ, HTTP→HTTPS redirect ทำงาน |
 | 7 | Monitoring | ✅ Kuma monitor `shorten.url` ทุก 60 วิ |
 | 8 | Backup + cron | ✅ cron ตี 3 + ทดสอบ restore ผ่าน |
-| 9 | CI/CD | 🟡 ใส่ secrets ครบ — กำลังทดสอบ deploy |
-| 10 | Polish + README/docs | ⬜ (docs ยังมีบางส่วนอ้าง Nginx) |
+| 9 | CI/CD | ✅ ทดสอบ auto-deploy ผ่าน (push → VPS อัปเดตเอง) |
+| 10 | Polish + README/docs | ✅ docs ปรับเป็น Traefik ครบ |
 
 ---
 

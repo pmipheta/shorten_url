@@ -65,6 +65,9 @@ Error: Bind for 0.0.0.0:80 failed: port is already allocated
 
 ## 4. ทางเลือก 2 ทาง
 
+> **อัปเดต (2026-12-12): เลือกทางที่ 2 แล้ว** — หัวข้อนี้เก็บไว้เป็นบันทึกการตัดสินใจ
+> ผล inspect จริงและ config ที่ใช้อยู่ดูที่ **หัวข้อ 8**
+
 ### ทางที่ 1: เร็ว — Nginx บนพอร์ต 8080
 
 **ข้อดี:** ไม่แตะของเดิม, ได้ผลใน 10 นาที
@@ -340,4 +343,35 @@ curl -sI https://shorten.srv1971066.hstgr.cloud/health
 | `traefik.enable` | ลืมใส่ = Traefik มองไม่เห็น container |
 | Certificate ครั้งแรก | อาจใช้เวลา ~10–60 วินาที และต้องเข้าถึง port 80 จากอินเทอร์เน็ตได้ |
 | อย่า publish 80/443 | app ไม่ต้อง publish พอร์ตเหล่านั้น |
-| Logs | `docker compose logs traefik-traefik-1` ดู error ของ ACME ได้ถ้าอยากละเอียด |
+| Logs | `docker logs traefik-traefik-1` ดู error ของ ACME ได้ถ้าอยากละเอียด |
+
+---
+
+## 9. สถานะหลัง deploy (2026-12-12)
+
+| รายการ | ค่า |
+|---|---|
+| โดเมน | `https://shorten.srv1971066.hstgr.cloud` |
+| Containers | `shorten-app-1`, `shorten-db-1`, `shorten-redis-1` (healthy) |
+| Reverse proxy | Traefik (host network, entrypoint `websecure`, resolver `letsencrypt`) |
+| Certificate | Traefik ขอ/ต่ออายุอัตโนมัติ (ACME HTTP-01) |
+| Monitoring | `homelab-uptime-kuma` → monitor `/health` ทุก 60 วิ |
+| Backup | cron `0 3 * * *` (Asia/Bangkok), เก็บ 7 วัน, ทดสอบ restore ผ่าน |
+| CI/CD | push `main` → GitHub Actions → SSH → `git pull` + `docker compose up -d --build` |
+| Secrets | `VPS_HOST`, `VPS_USER`, `VPS_SSH_KEY` (key GitHub → VPS) |
+
+### ตรวจสุขภาพเร็ว
+
+```bash
+cd /opt/shorten_url
+docker compose ps
+curl -s localhost:3000/health
+curl -sI https://shorten.srv1971066.hstgr.cloud/health
+docker logs traefik-traefik-1 --tail 30
+```
+
+### บทเรียนจาก incident แรก
+
+Docker daemon restart ทำให้ Traefik หลุดจาก `docker.sock` (mount ชี้ inode เก่า)
+→ อาการ: HTTPS 404 + cert default
+→ แก้: `docker restart traefik-traefik-1` (ดู [`05-TROUBLESHOOTING.md`](05-TROUBLESHOOTING.md) ข้อ 16)

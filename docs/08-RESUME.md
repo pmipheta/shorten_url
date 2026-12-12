@@ -7,10 +7,10 @@
 ### บรรทัดเดียว (one-liner)
 
 **ไทย:**
-> พัฒนาและ deploy เว็บย่อลิงก์แบบ containerized บน VPS (Docker Compose, Express, PostgreSQL, Redis, Nginx) พร้อม HTTPS อัตโนมัติ, backup ฐานข้อมูลรายคืน, monitoring และ CI/CD ด้วย GitHub Actions
+> พัฒนาและ deploy เว็บย่อลิงก์แบบ containerized บน VPS (Docker Compose, Express, PostgreSQL, Redis, Traefik) พร้อม HTTPS อัตโนมัติ, backup ฐานข้อมูลรายคืน, monitoring และ CI/CD ด้วย GitHub Actions
 
 **อังกฤษ:**
-> Built and deployed a containerized URL shortener on a VPS (Docker Compose, Express, PostgreSQL, Redis, Nginx) with automated HTTPS, nightly database backups, uptime monitoring, and GitHub Actions CI/CD.
+> Built and deployed a containerized URL shortener on a VPS (Docker Compose, Express, PostgreSQL, Redis, Traefik) with automated HTTPS, nightly database backups, uptime monitoring, and GitHub Actions CI/CD.
 
 ---
 
@@ -18,7 +18,7 @@
 
 **ไทย:**
 - ออกแบบสถาปัตยกรรม multi-container (app, PostgreSQL, Redis, reverse proxy) ด้วย Docker Compose พร้อม healthcheck และ dependency ordering
-- ตั้งค่า HTTPS ด้วย Let's Encrypt และ reverse proxy พร้อม security headers
+- ตั้งค่า HTTPS อัตโนมัติด้วย Traefik + Let's Encrypt (ACME HTTP-01) ผ่าน container labels
 - ทำระบบ backup ฐานข้อมูลอัตโนมัติ (pg_dump + gzip + retention) และทดสอบ restore จริง
 - ตั้ง monitoring ด้วย Uptime Kuma ตรวจ `/health` ทุก 60 วินาที พร้อมแจ้งเตือน
 - ทำ CI/CD ด้วย GitHub Actions ให้ deploy อัตโนมัติเมื่อ push ไป `main`
@@ -26,7 +26,7 @@
 
 **อังกฤษ:**
 - Designed a multi-container architecture (app, PostgreSQL, Redis, reverse proxy) with Docker Compose, healthchecks, and dependency ordering.
-- Configured HTTPS via Let's Encrypt with a reverse proxy and security headers.
+- Configured automatic HTTPS via Traefik + Let's Encrypt (ACME HTTP-01) using container labels.
 - Implemented automated database backups (pg_dump + gzip + retention) and verified restore.
 - Set up uptime monitoring with Uptime Kuma polling `/health` every 60s with alerting.
 - Built a GitHub Actions CI/CD pipeline for automatic deploys on push to `main`.
@@ -56,7 +56,7 @@
 |---|---|
 | **S**ituation | ต้องการโปรเจกต์ที่พิสูจน์ทักษะ production ไม่ใช่แค่เขียนโค้ด |
 | **T**ask | สร้างเว็บที่ deploy จริง มี HTTPS, backup, monitoring, CI/CD |
-| **A**ction | Docker Compose + Express + Postgres + Redis, hardening, Traefik/Nginx, Actions |
+| **A**ction | Docker Compose + Express + Postgres + Redis, hardening, Traefik + Let's Encrypt, Actions |
 | **R**esult | เว็บทำงานจริง, deploy อัตโนมัติ, backup/restore ผ่าน, monitor แจ้งเตือนได้ |
 
 ---

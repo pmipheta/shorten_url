@@ -251,18 +251,17 @@ TZ=Asia/Bangkok
 openssl rand -base64 32
 ```
 
-## 4.3 ⚠️ แก้ปัญหา Traefik ก่อน `up`
+## 4.3 Reverse proxy (Traefik)
 
-บน VPS นี้ Traefik จอง 80/443 อยู่ → **อ่าน [`06-VPS-STATE.md`](06-VPS-STATE.md)**
+บน VPS นี้ Traefik จอง 80/443 อยู่แล้ว → **ใช้ Traefik เป็น reverse proxy**
+`docker-compose.yml` ตั้ง labels ไว้ให้เรียบร้อย (ไม่ต้องมี nginx/certbot)
 
-สรุปสั้น:
-- **ทางที่ 1:** เปลี่ยน nginx เป็น `"8080:80"` และลบ `certbot`
-- **ทางที่ 2:** ลบ `nginx` + `certbot` แล้วใช้ Traefik (ต้องมี network + labels)
+รายละเอียดค่าจริงของ Traefik อยู่ใน [`06-VPS-STATE.md`](06-VPS-STATE.md) หัวข้อ 8
 
 ## 4.4 รัน
 
 ```bash
-docker compose up -d --build
+docker compose up -d --build --remove-orphans
 docker compose ps
 docker compose logs -f app
 ```
@@ -270,14 +269,13 @@ docker compose logs -f app
 ## ✅ เช็ค Phase 4
 
 ```bash
-docker compose ps                       # ทุก service Up/healthy
-curl -s localhost:8080/health           # (ทางที่ 1)
-# หรือ curl -s https://s.example.com/health   (ทางที่ 2)
+docker compose ps                    # app/db/redis Up (db healthy)
+curl -s localhost:3000/health        # ทดสอบตรงในเครื่อง
 ```
 
 ทดสอบ API:
 ```bash
-curl -s -X POST http://localhost:8080/shorten \
+curl -s -X POST http://localhost:3000/shorten \
   -H 'Content-Type: application/json' \
   -d '{"url":"https://www.google.com"}'
 ```
@@ -286,68 +284,75 @@ curl -s -X POST http://localhost:8080/shorten \
 
 # Phase 5 — Domain + Reverse proxy
 
-## ถ้าใช้ Nginx (เครื่องที่ไม่มี Traefik)
+ใช้ Traefik ที่มีอยู่แล้วบน VPS — ตั้งค่าผ่าน labels ใน `docker-compose.yml`:
 
-แก้ `nginx/default.conf`:
-1. `server_name _;` → `server_name s.example.com;`
-2. เปิด block 443 (ลบ `#`)
-
-```bash
-docker compose exec nginx nginx -t
-docker compose exec nginx nginx -s reload
+```yaml
+labels:
+  - "traefik.enable=true"
+  - "traefik.http.routers.shorten.rule=Host(`shorten.srv1971066.hstgr.cloud`)"
+  - "traefik.http.routers.shorten.entrypoints=websecure"
+  - "traefik.http.routers.shorten.tls.certresolver=letsencrypt"
+  - "traefik.http.services.shorten.loadbalancer.server.port=3000"
 ```
 
-## ถ้าใช้ Traefik (VPS นี้)
+สิ่งที่ต้องมี:
+1. DNS ชี้มาที่ VPS (โดเมนนี้เป็น wildcard อยู่แล้ว)
+2. Traefik มองเห็น Docker (ปกติอยู่แล้ว — ถ้าไม่ ให้ `docker restart traefik-traefik-1`)
+3. ชื่อ router ไม่ซ้ำกับของเดิม (`gitea`, `uptime`, ...)
 
-ดู labels ใน [`06-VPS-STATE.md`](06-VPS-STATE.md) — ไม่ต้องมี nginx/certbot
+## ✅ เช็ค Phase 5
+
+```bash
+curl -sI https://shorten.srv1971066.hstgr.cloud/health
+docker logs traefik-traefik-1 --tail 30
+```
 
 ---
 
-# Phase 6 — HTTPS (Let's Encrypt)
+# Phase 6 — HTTPS (Traefik + Let's Encrypt)
+
+ไม่ต้องมี certbot — Traefik ขอ certificate เองเมื่อ router มี
+`tls.certresolver=letsencrypt`
 
 ```bash
-docker compose run --rm certbot certonly \
-  --webroot -w /var/www/certbot \
-  -d s.example.com \
-  --email you@example.com --agree-tos --no-eff-email
+# ครั้งแรกอาจรอ 10–60 วินาที
+curl -sI https://shorten.srv1971066.hstgr.cloud/health
 
-docker compose exec nginx nginx -t
-docker compose exec nginx nginx -s reload
-
-# ทดสอบต่ออายุ
-docker compose run --rm certbot renew --dry-run
+# ตรวจอายุ certificate
+echo | openssl s_client -connect shorten.srv1971066.hstgr.cloud:443 \
+  -servername shorten.srv1971066.hstgr.cloud 2>/dev/null \
+  | openssl x509 -noout -dates
 ```
-
-> ถ้าใช้ Traefik → SSL อัตโนมัติจาก certresolver ไม่ต้องทำขั้นนี้
 
 ## ✅ เช็ค Phase 6
 
 ```bash
-curl -I https://s.example.com       # 200 + ไม่มี warning
+curl -I https://shorten.srv1971066.hstgr.cloud   # 200 + ไม่มี warning
+curl -I http://shorten.srv1971066.hstgr.cloud    # 301 → https
 ```
 
 ---
 
 # Phase 7 — Monitoring (Uptime Kuma)
 
-**บน VPS นี้มี Kuma อยู่แล้ว** (`homelab-uptime-kuma`)
+**บน VPS นี้มี Kuma อยู่แล้ว** (`homelab-uptime-kuma`) — ห้ามรันตัวใหม่
 
-เข้าใช้งานผ่าน SSH tunnel (ถ้าไม่ได้ route ผ่าน Traefik):
-
-```bash
-ssh -L 3001:127.0.0.1:3001 deployer@YOUR_VPS_IP
-# เปิด http://localhost:3001
-```
+เข้าใช้งาน: `https://uptime.srv1971066.hstgr.cloud`
+(ถ้าเข้าไม่ได้ ให้ tunnel: `ssh -L 3001:127.0.0.1:3001 deployer@187.53.138.41` แล้วเปิด `http://localhost:3001`)
 
 สร้าง monitor:
 - Type: `HTTP(s)`
-- URL: `https://s.example.com/health`
+- Friendly Name: `shorten.url`
+- URL: `https://shorten.srv1971066.hstgr.cloud/health`
 - Interval: 60s
+- Accepted codes: `200-299`
+- Keyword (optional): `"status":"ok"`
 - Notification: Discord / Telegram / Email
 
 ## ✅ เช็ค
+
 ```bash
-docker compose stop app     # Kuma ต้องแจ้งเตือนภายใน 1–2 นาที
+docker compose stop app     # Kuma ต้องแจ้งเตือนภายใน 1–2 นาที (ทดสอบแล้ว start กลับ)
 docker compose start app
 ```
 
@@ -356,24 +361,36 @@ docker compose start app
 # Phase 8 — Backup
 
 ```bash
-chmod +x scripts/backup.sh
-APP_DIR=/opt/shorten_url ./scripts/backup.sh
+sudo mkdir -p /opt/backups/shorten_url
+sudo chown -R deployer:deployer /opt/backups
+
+chmod +x /opt/shorten_url/scripts/backup.sh
+/opt/shorten_url/scripts/backup.sh
 ls -lh /opt/backups/shorten_url/
 ```
 
-ตั้ง cron:
+ตั้ง cron (สมมติ VPS ใช้ `Asia/Bangkok`):
 
 ```bash
 crontab -e
 # เพิ่ม:
-0 3 * * * APP_DIR=/opt/shorten_url /opt/shorten_url/scripts/backup.sh >> /var/log/shorten-backup.log 2>&1
+0 3 * * * /opt/shorten_url/scripts/backup.sh >> /home/deployer/shorten-backup.log 2>&1
 ```
+
+> ถ้า VPS เป็น UTC ให้ใช้ `0 20 * * *` (= ตี 3 ไทย)
+> ตรวจ timezone ด้วย `timedatectl`
 
 ## ทดสอบ restore (ขาดไม่ได้)
 
 ```bash
-gunzip -c /opt/backups/shorten_url/db-XXXX.sql.gz \
-  | docker compose exec -T db psql -U shorten -d shorten
+cd /opt/shorten_url
+F=$(ls -t /opt/backups/shorten_url/db-*.sql.gz | head -1)
+
+docker compose exec -T db dropdb -U shorten --if-exists restore_test
+docker compose exec -T db createdb -U shorten restore_test
+gunzip -c "$F" | docker compose exec -T db psql -U shorten -d restore_test
+docker compose exec -T db psql -U shorten -d restore_test -c 'select count(*) from links;'
+docker compose exec -T db dropdb -U shorten restore_test
 ```
 
 **Offsite (แนะนำ):**
@@ -388,54 +405,104 @@ rclone copy /opt/backups/shorten_url remote:shorten-backups
 
 ```bash
 ls -lh /opt/backups/shorten_url/
-tail -n 5 /var/log/shorten-backup.log
+crontab -l
+tail -n 5 /home/deployer/shorten-backup.log
 ```
 
 ---
 
 # Phase 9 — CI/CD (GitHub Actions)
 
-## 9.1 สร้าง deploy key บน VPS
+ต้องมี **2 กุญแจคนละทิศ** (อย่าสลับ):
+
+| ทิศทาง | public key อยู่ที่ | private key อยู่ที่ | ใช้ทำอะไร |
+|---|---|---|---|
+| VPS → GitHub | GitHub Deploy key | VPS `~/.ssh/id_ed25519` | `git pull` โค้ดลง VPS |
+| GitHub Actions → VPS | VPS `~/.ssh/authorized_keys` | GitHub secret `VPS_SSH_KEY` | SSH เข้าไป deploy |
+
+## 9.1 key ฝั่ง VPS (ดึงโค้ด)
+
+ทำตอน clone repo ครั้งแรก:
 
 ```bash
-ssh-keygen -t ed25519 -C "gh-deploy" -f ~/.ssh/github_deploy -N ""
-cat ~/.ssh/github_deploy.pub
+ssh-keygen -t ed25519 -C "shorten-vps" -f ~/.ssh/id_ed25519 -N ""
+cat ~/.ssh/id_ed25519.pub
 ```
 
-เอา public key ไปใส่: GitHub repo → Settings → Deploy keys (read-only)
+เอา public key ไปใส่: repo → Settings → Deploy keys (read-only)
 
-## 9.2 ตั้ง secrets ใน GitHub
+## 9.2 key ให้ Actions เข้า VPS
 
-Settings → Secrets and variables → Actions:
+สร้างที่ **เครื่อง local** (ไม่ควรสร้างบน VPS):
+
+```bash
+ssh-keygen -t ed25519 -C "github-actions-shorten" -f ~/.ssh/gh_actions_shorten -N ""
+```
+
+เอา public key ไปต่อท้ายบน VPS (รันจากเครื่อง local):
+
+```bash
+cat ~/.ssh/gh_actions_shorten.pub | ssh deployer@187.53.138.41 \
+  "mkdir -p ~/.ssh && chmod 700 ~/.ssh && cat >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys"
+```
+
+ทดสอบ:
+
+```bash
+ssh -i ~/.ssh/gh_actions_shorten deployer@187.53.138.41 "echo OK"
+```
+
+## 9.3 ตั้ง secrets ใน GitHub
+
+repo → Settings → Secrets and variables → Actions:
 
 | Secret | ค่า |
 |---|---|
-| `VPS_HOST` | IP |
+| `VPS_HOST` | `187.53.138.41` |
 | `VPS_USER` | `deployer` |
-| `VPS_SSH_KEY` | เนื้อหา `~/.ssh/github_deploy` (private) |
+| `VPS_SSH_KEY` | เนื้อหา private key `gh_actions_shorten` (ทั้งบล็อก BEGIN/END) |
 
-## 9.3 workflow พร้อมแล้ว
+## 9.4 workflow
 
-`.github/workflows/deploy.yml` จะทำ:
+`.github/workflows/deploy.yml` ทำงานเมื่อ push ไป `main`:
+
 ```bash
 cd /opt/shorten_url
 git pull origin main
-docker compose up -d --build
+docker compose up -d --build --remove-orphans
+docker image prune -f
 ```
 
 ## ✅ เช็ค Phase 9
 
 ```bash
+# เครื่อง local
 git commit --allow-empty -m "test deploy"
 git push
-# ดู GitHub Actions ขึ้นเขียว
+
+# บน VPS (หลัง Actions ทำงาน ~30–60 วิ)
+cd /opt/shorten_url && git log --oneline -1
 ```
+
+ถ้า commit ใหม่โผล่บน VPS = CI/CD ทำงาน
 
 ---
 
 # Phase 10 — Polish
 
-## Nginx security headers (ถ้าใช้ Nginx)
+## Security headers ผ่าน Traefik middleware (ถ้าต้องการ)
+
+เพิ่ม labels ใน service `app`:
+
+```yaml
+labels:
+  - "traefik.http.middlewares.sec.headers.framedeny=true"
+  - "traefik.http.middlewares.sec.headers.contenttypenosniff=true"
+  - "traefik.http.middlewares.sec.headers.referrerpolicy=strict-origin-when-cross-origin"
+  - "traefik.http.routers.shorten.middlewares=sec@docker"
+```
+
+ถ้าใช้ Nginx (ทางเลือก):
 
 ```nginx
 add_header X-Frame-Options "SAMEORIGIN" always;
