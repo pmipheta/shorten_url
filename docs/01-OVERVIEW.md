@@ -121,9 +121,9 @@ shorten_url/
 | 4 | Deploy บน VPS | ✅ (`shorten-app-1` healthy, 2026-12-12) |
 | 5 | Reverse proxy / domain | ✅ Traefik + labels + DNS พร้อม |
 | 6 | HTTPS | ✅ cert ออกอัตโนมัติ, HTTP→HTTPS redirect ทำงาน |
-| 7 | Monitoring | ⬜ (ใช้ `homelab-uptime-kuma` ที่มีอยู่) |
-| 8 | Backup + cron | ⬜ |
-| 9 | CI/CD | ⬜ (ไฟล์พร้อม) |
+| 7 | Monitoring | ✅ Kuma monitor `shorten.url` ทุก 60 วิ |
+| 8 | Backup + cron | ✅ cron ตี 3 + ทดสอบ restore ผ่าน |
+| 9 | CI/CD | 🟡 ใส่ secrets ครบ — กำลังทดสอบ deploy |
 | 10 | Polish + README/docs | ⬜ (docs ยังมีบางส่วนอ้าง Nginx) |
 
 ---
