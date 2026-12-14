@@ -69,10 +69,10 @@
 > Uptime Kuma เช็ค `/health` ทุก 60 วิ ซึ่ง query `SELECT 1` กับ DB จริง — ถ้า DB ล่ม endpoint จะตอบ 503 และ Kuma แจ้งเตือนผ่าน Telegram/Discord
 
 **Q: deploy ยังไง?**
-> push ไป `main` → GitHub Actions SSH เข้า VPS → `git pull` + `docker compose up -d --build` ใช้เวลา ~40 วิ
+> push ไป `main` → CI (test/build) → push image ขึ้น GHCR (`sha-<commit>`) → self-hosted runner บน VPS (`vps-shorten`) sync compose + `docker compose pull` ตาม tag แล้ว `up -d --no-build` ใช้เวลา ~40 วิ — VPS ไม่ build เอง
 
 **Q: ถ้า deploy แล้วพัง จะ rollback ยังไง?**
-> `git revert` แล้ว push ใหม่ (Actions deploy อีกครั้ง) หรือ `git checkout <commit>` บน VPS แล้ว `compose up` — ข้อจำกัด: ยังไม่มี image versioning/blue-green (นอก scope)
+> ใช้ workflow **Rollback** (หรือเปลี่ยน `IMAGE_TAG=sha-<commit เก่า>` ใน `.env`) แล้ว `docker compose pull && up -d --no-build` — ย้อนได้ในไม่กี่วินาที ไม่ต้อง revert Git หรือ build ใหม่
 
 **Q: backup ทำยังไง ทดสอบหรือยัง?**
 > cron ตี 3 รัน `pg_dump | gzip` เก็บ 7 วัน + rclone ขึ้น cloud และ**ทดสอบ restore จริง** ด้วย `gunzip | psql` (backup ที่ไม่เคย restore ถือว่าไม่มี backup)

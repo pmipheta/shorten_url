@@ -411,80 +411,66 @@ tail -n 5 /home/deployer/shorten-backup.log
 
 ---
 
-# Phase 9 — CI/CD (GitHub Actions)
+# Phase 9 — CI/CD (GitHub Actions + runner + GHCR)
 
-ต้องมี **2 กุญแจคนละทิศ** (อย่าสลับ):
+> **อัปเดต:** ไม่ใช้ SSH deploy แล้ว — เปลี่ยนมาใช้ self-hosted runner
+> (`~/actions-runner-shorten`, ชื่อ `vps-shorten`) และดึง image จาก GHCR
 
-| ทิศทาง | public key อยู่ที่ | private key อยู่ที่ | ใช้ทำอะไร |
-|---|---|---|---|
-| VPS → GitHub | GitHub Deploy key | VPS `~/.ssh/id_ed25519` | `git pull` โค้ดลง VPS |
-| GitHub Actions → VPS | VPS `~/.ssh/authorized_keys` | GitHub secret `VPS_SSH_KEY` | SSH เข้าไป deploy |
-
-## 9.1 key ฝั่ง VPS (ดึงโค้ด)
-
-ทำตอน clone repo ครั้งแรก:
-
-```bash
-ssh-keygen -t ed25519 -C "shorten-vps" -f ~/.ssh/id_ed25519 -N ""
-cat ~/.ssh/id_ed25519.pub
+```
+push main
+ ├─ CI (ubuntu-latest)
+ │   ├─ npm ci + node --check
+ │   ├─ docker build
+ │   └─ push ghcr.io/pmipheta/shorten-url:sha-<commit> + :latest
+ └─ Deploy (runner vps-shorten บน VPS)
+     ├─ sync compose files → /opt/shorten_url
+     ├─ docker login ghcr.io (GITHUB_TOKEN อัตโนมัติ)
+     ├─ IMAGE_TAG=sha-<commit> ลง .env
+     ├─ docker compose pull app
+     ├─ docker compose up -d --no-build
+     └─ smoke test https
 ```
 
-เอา public key ไปใส่: repo → Settings → Deploy keys (read-only)
+## 9.1 secrets ที่ต้องมี
 
-## 9.2 key ให้ Actions เข้า VPS
+**ไม่มี** — ใช้ `GITHUB_TOKEN` ที่ GitHub สร้างให้อัตโนมัติ
 
-สร้างที่ **เครื่อง local** (ไม่ควรสร้างบน VPS):
+secrets เก่า `VPS_HOST`, `VPS_USER`, `VPS_SSH_KEY` **ถูกลบแล้ว** และไม่จำเป็นอีก
 
-```bash
-ssh-keygen -t ed25519 -C "github-actions-shorten" -f ~/.ssh/gh_actions_shorten -N ""
-```
-
-เอา public key ไปต่อท้ายบน VPS (รันจากเครื่อง local):
+## 9.2 runner บน VPS
 
 ```bash
-cat ~/.ssh/gh_actions_shorten.pub | ssh deployer@187.53.138.41 \
-  "mkdir -p ~/.ssh && chmod 700 ~/.ssh && cat >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys"
+# ดูสถานะ
+pgrep -af actions-runner-shorten
+
+# ดู log
+tail -f ~/actions-runner-shorten/runner.log
+
+# restart
+pkill -f actions-runner-shorten
+cd ~/actions-runner-shorten && setsid nohup ./run.sh >> runner.log 2>&1 &
 ```
 
-ทดสอบ:
+## 9.3 rollback
 
-```bash
-ssh -i ~/.ssh/gh_actions_shorten deployer@187.53.138.41 "echo OK"
-```
+Actions → **Rollback** → Run workflow → ใส่ tag (`sha-<full-sha>`)
 
-## 9.3 ตั้ง secrets ใน GitHub
-
-repo → Settings → Secrets and variables → Actions:
-
-| Secret | ค่า |
-|---|---|
-| `VPS_HOST` | `187.53.138.41` |
-| `VPS_USER` | `deployer` |
-| `VPS_SSH_KEY` | เนื้อหา private key `gh_actions_shorten` (ทั้งบล็อก BEGIN/END) |
-
-## 9.4 workflow
-
-`.github/workflows/deploy.yml` ทำงานเมื่อ push ไป `main`:
+หรือบน VPS:
 
 ```bash
 cd /opt/shorten_url
-git pull origin main
-docker compose up -d --build --remove-orphans
-docker image prune -f
+sed -i 's|^IMAGE_TAG=.*|IMAGE_TAG=sha-<commit-เก่า>|' .env
+docker compose pull app && docker compose up -d --no-build
 ```
 
 ## ✅ เช็ค Phase 9
 
 ```bash
-# เครื่อง local
-git commit --allow-empty -m "test deploy"
-git push
-
-# บน VPS (หลัง Actions ทำงาน ~30–60 วิ)
-cd /opt/shorten_url && git log --oneline -1
+# บน VPS
+cd /opt/shorten_url && cat .deployed-sha
+docker inspect --format '{{.Config.Image}}' shorten-app-1
+curl -sI https://shorten.srv1971066.hstgr.cloud/health
 ```
-
-ถ้า commit ใหม่โผล่บน VPS = CI/CD ทำงาน
 
 ---
 

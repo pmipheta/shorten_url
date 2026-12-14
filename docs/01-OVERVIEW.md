@@ -97,7 +97,8 @@ shorten_url/
 │   └── server.js              ← backend + frontend ทั้งหมด
 ├── scripts/backup.sh          ← pg_dump + retention
 ├── docs/                      ← ชุดเอกสารนี้
-├── .github/workflows/deploy.yml
+├── .github/workflows/ci.yml    ← CI + deploy (runner + GHCR)
+├── .github/workflows/rollback.yml
 ├── Dockerfile                 ← multi-stage, non-root
 ├── docker-compose.yml
 ├── .dockerignore

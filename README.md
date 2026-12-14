@@ -51,7 +51,8 @@ shorten_url/
 │   ├── package.json
 │   └── server.js
 ├── scripts/backup.sh
-├── .github/workflows/deploy.yml
+├── .github/workflows/ci.yml      ← CI + deploy (runner + GHCR)
+├── .github/workflows/rollback.yml
 ├── Dockerfile
 ├── docker-compose.yml
 ├── .dockerignore

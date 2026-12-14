@@ -313,17 +313,21 @@ labels:
 
 ```bash
 cd /opt/shorten_url
-git pull origin main
 
 # ตั้ง APP_URL ใน .env
 grep -q '^APP_URL=' .env \
   && sed -i 's|^APP_URL=.*|APP_URL=https://shorten.srv1971066.hstgr.cloud|' .env \
   || echo 'APP_URL=https://shorten.srv1971066.hstgr.cloud' >> .env
 
-docker compose up -d --build --remove-orphans
+# ใช้ image จาก GHCR (ไม่ build บน VPS)
+export IMAGE_TAG=latest        # หรือ sha-<commit>
+docker compose pull app
+docker compose up -d --no-build --remove-orphans
 docker compose ps
 docker compose logs -f app
 ```
+
+> ปกติขั้นนี้ CI/CD ทำอัตโนมัติ (runner `vps-shorten`) — ทำมือเฉพาะครั้งแรก
 
 > `--remove-orphans` จำเป็นเพราะ compose ใหม่ลบ service `nginx`/`certbot`/`uptime-kuma`
 > ออกแล้ว ต้องเก็บ container เก่าที่ค้างอยู่ทิ้ง
@@ -357,8 +361,8 @@ curl -sI https://shorten.srv1971066.hstgr.cloud/health
 | Certificate | Traefik ขอ/ต่ออายุอัตโนมัติ (ACME HTTP-01) |
 | Monitoring | `homelab-uptime-kuma` → monitor `/health` ทุก 60 วิ |
 | Backup | cron `0 3 * * *` (Asia/Bangkok), เก็บ 7 วัน, ทดสอบ restore ผ่าน |
-| CI/CD | push `main` → GitHub Actions → SSH → `git pull` + `docker compose up -d --build` |
-| Secrets | `VPS_HOST`, `VPS_USER`, `VPS_SSH_KEY` (key GitHub → VPS) |
+| CI/CD | push `main` → CI (test/build/push GHCR) → Deploy บน runner `vps-shorten` (pull image + up) |
+| Secrets | ไม่มี — ใช้ `GITHUB_TOKEN` อัตโนมัติ (ลบ `VPS_HOST`, `VPS_USER`, `VPS_SSH_KEY` แล้ว) |
 
 ### ตรวจสุขภาพเร็ว
 
