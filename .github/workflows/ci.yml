@@ -1,4 +1,4 @@
-name: CI
+name: CI/CD
 
 on:
   push:
@@ -46,7 +46,7 @@ jobs:
         with:
           images: ghcr.io/${{ github.repository_owner }}/shorten-url
           tags: |
-            type=sha,format=short
+            type=sha,format=long
             type=raw,value=latest,enable={{is_default_branch}}
 
       - name: Build and push
@@ -58,3 +58,43 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  deploy:
+    name: Deploy image to VPS
+    runs-on: ubuntu-latest
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    concurrency:
+      group: shorten-production
+      cancel-in-progress: false
+    steps:
+      - name: Deploy over SSH
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          script: |
+            set -e
+            cd /opt/shorten_url
+            git pull origin main
+            echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+            if grep -q '^IMAGE_TAG=' .env; then
+              sed -i "s|^IMAGE_TAG=.*|IMAGE_TAG=${{ github.sha }}|" .env
+            else
+              echo "IMAGE_TAG=${{ github.sha }}" >> .env
+            fi
+            docker compose pull app
+            docker compose up -d --no-build --remove-orphans
+            docker image prune -f
+
+      - name: Smoke test
+        run: |
+          for attempt in $(seq 1 20); do
+            if curl -4 -fsS https://shorten.srv1971066.hstgr.cloud/health > /dev/null; then
+              echo "smoke ok"
+              exit 0
+            fi
+            sleep 2
+          done
+          exit 1

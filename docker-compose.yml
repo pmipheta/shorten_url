@@ -3,7 +3,7 @@ name: shorten
 services:
   app:
     build: .
-    image: shorten-app:latest
+    image: ghcr.io/pmipheta/shorten-url:${IMAGE_TAG:-latest}
     restart: unless-stopped
     env_file: .env
     depends_on:

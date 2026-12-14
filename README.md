@@ -108,8 +108,12 @@ cd /opt/shorten_url
 cp .env.example .env
 nano .env            # ตั้งรหัสผ่านจริง + APP_URL=https://shorten.srv1971066.hstgr.cloud
 
-# 4. รัน
-docker compose up -d --build --remove-orphans
+# 4. login GHCR (package เป็น private)
+echo "<PAT อ่าน packages>" | docker login ghcr.io -u pmipheta --password-stdin
+
+# 5. รัน image ที่ CI build ไว้
+docker compose pull app
+docker compose up -d --no-build --remove-orphans
 docker compose ps
 docker compose logs -f app
 ```
@@ -180,7 +184,38 @@ ssh -L 3001:127.0.0.1:3001 deployer@YOUR_VPS_IP
 | `VPS_USER` | `deployer` |
 | `VPS_SSH_KEY` | private key สำหรับ deploy |
 
-จากนั้นทุก `git push` ไป `main` จะ deploy อัตโนมัติ
+จากนั้นทุก `git push` ไป `main` จะ:
+
+```text
+CI (ubuntu-latest)
+ ├─ npm ci + node --check
+ ├─ docker build
+ └─ push → ghcr.io/pmipheta/shorten-url:sha-<commit>, :latest
+        │
+        ▼
+Deploy (SSH → VPS)
+ ├─ git pull
+ ├─ docker login ghcr.io
+ ├─ IMAGE_TAG=<commit> ลง .env
+ ├─ docker compose pull app
+ └─ docker compose up -d --no-build
+```
+
+VPS ไม่ build เองแล้ว — ใช้ image ที่ CI build และ test ผ่านเท่านั้น
+
+### Rollback
+
+ทุก deploy มี tag เป็น commit SHA เต็ม เก็บอยู่ใน GHCR จึงย้อนกลับได้ทันทีโดยไม่ต้องแก้โค้ด:
+
+```bash
+# บน VPS
+cd /opt/shorten_url
+sed -i 's|^IMAGE_TAG=.*|IMAGE_TAG=sha-<commit-เก่า>|' .env
+docker compose pull app
+docker compose up -d --no-build
+```
+
+หรือไปที่ Actions → **Rollback** → Run workflow → ใส่ tag ที่ต้องการ
 
 ## คำสั่งที่ใช้บ่อย
 
