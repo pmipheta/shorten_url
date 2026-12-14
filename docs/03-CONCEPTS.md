@@ -1,27 +1,27 @@
-# 03 — ความรู้พื้นฐาน (Concepts)
+# 03 — Concepts
 
-อธิบาย "ทำไม" ของทุกอย่างที่ทำในโปรเจกต์นี้
+Explains the "why" behind everything done in this project.
 
 ---
 
-## 1. VPS คืออะไร
+## 1. What is a VPS
 
-**VPS (Virtual Private Server)** = เครื่องเซิร์ฟเวอร์จำลองที่เราเช่าและควบคุมได้เต็มที่
+**VPS (Virtual Private Server)** = a virtual server that we rent and fully control.
 
 | | Shared Hosting | VPS |
 |---|---|---|
-| ควบคุม | จำกัด (แค่ hPanel) | เต็มที่ (root) |
-| ติดตั้งอะไรก็ได้ | ❌ | ✅ |
+| Control | Limited (hPanel only) | Full (root) |
+| Install anything | ❌ | ✅ |
 | Docker | ❌ | ✅ |
-| ราคา | ถูก | ปานกลาง |
+| Price | Low | Moderate |
 
-**โปรเจกต์นี้ต้องใช้ VPS** เพราะต้องรัน Docker, จัดการพอร์ต, ติดตั้ง reverse proxy เอง
+**This project needs a VPS** because it runs Docker, manages ports, and installs its own reverse proxy.
 
 ---
 
-## 2. SSH และ SSH Key
+## 2. SSH and SSH Keys
 
-**SSH** = protocol สำหรับเข้าเครื่องระยะไกลแบบเข้ารหัส
+**SSH** = an encrypted protocol for logging into a remote machine.
 
 ```bash
 ssh user@IP        # syntax: ssh <username>@<host>
@@ -29,152 +29,152 @@ ssh user@IP        # syntax: ssh <username>@<host>
 
 ### Password vs Key
 
-| | รหัสผ่าน | SSH Key |
+| | Password | SSH Key |
 |---|---|---|
-| เดาได้ | ✅ dictionary attack | ❌ (ed25519 = 256-bit) |
-| ต้องพิมพ์ทุกครั้ง | ✅ | ❌ |
-| ปลอดภัย | ปานกลาง | สูงมาก |
+| Guessable | ✅ dictionary attack | ❌ (ed25519 = 256-bit) |
+| Must type every time | ✅ | ❌ |
+| Security | Moderate | Very high |
 
-**หลักการ:**
-- **private key** อยู่ที่เครื่องเรา (`~/.ssh/id_ed25519`) — **ห้ามให้ใคร**
-- **public key** อยู่บนเซิร์ฟเวอร์ (`~/.ssh/authorized_keys`) — แชร์ได้
+**Principles:**
+- The **private key** stays on your machine (`~/.ssh/id_ed25519`) — **never give it to anyone**
+- The **public key** goes on the server (`~/.ssh/authorized_keys`) — safe to share
 
-ตอน login เซิร์ฟเวอร์จะท้าให้พิสูจน์ว่ามี private key ที่คู่กับ public key
+At login, the server challenges you to prove you hold the private key matching the public key.
 
 ---
 
-## 3. User, sudo, group
+## 3. Users, sudo, groups
 
-### ทำไมไม่ใช้ root
+### Why not use root
 
-| เหตุผล | อธิบาย |
+| Reason | Explanation |
 |---|---|
-| คำสั่งผิด = เครื่องพัง | root ไม่มีเบรก |
-| เป้าโจมตีอันดับ 1 | ทุกบอทเดา `root` |
-| ไม่มี audit log | ใช้ root ตรงๆ ไม่รู้ใครทำ |
-| Least privilege | งานประจำไม่ต้องใช้สิทธิ์สูง |
+| A typo can break the machine | root has no guardrails |
+| Top attack target | Every bot guesses `root` |
+| No audit trail | With direct root use, you can't tell who did what |
+| Least privilege | Daily work doesn't need elevated privileges |
 
 ### `usermod -aG sudo deployer`
 
-- `-a` = **append** (เพิ่มต่อ ไม่ทับ group เดิม)
+- `-a` = **append** (adds to existing groups instead of replacing them)
 - `-G` = supplementary groups
-- `sudo` = group ที่อนุญาตให้ใช้ `sudo`
+- `sudo` = the group allowed to use `sudo`
 
-> ถ้าใช้ `-G` เดี่ยวๆ จะ **แทนที่** group เดิมทั้งหมด → ของหาย
+> Using `-G` alone **replaces** all existing groups → you lose access.
 
 ### sudo vs su
 
 ```bash
-sudo -i        # เปิด shell เป็น root (แนะนำ)
-sudo -s        # shell เป็น root แต่ env เดิม
-sudo su -      # เหมือน sudo -i
-su             # ❌ ต้องรหัส root (Ubuntu lock ไว้)
-sudo command   # รันคำสั่งเดียว
+sudo -i        # open a root shell (recommended)
+sudo -s        # root shell but keeps the existing environment
+sudo su -      # same as sudo -i
+su             # ❌ requires the root password (locked on Ubuntu)
+sudo command   # run a single command
 ```
 
-### group docker
+### The docker group
 
-การอยู่ใน group `docker` ≈ สิทธิ์ root (เข้าถึง docker.sock ได้)
-`usermod -aG docker $USER` แล้วต้อง `newgrp docker` หรือ login ใหม่
+Being in the `docker` group ≈ root privileges (it grants access to docker.sock).
+After `usermod -aG docker $USER`, you must run `newgrp docker` or log in again.
 
 ---
 
-## 4. sshd_config — ปิดประตูอันตราย
+## 4. sshd_config — closing dangerous doors
 
 ```
-PermitRootLogin no          # ห้าม login เป็น root ทุกวิธี
-PasswordAuthentication no   # ห้ามใช้รหัสผ่าน ต้อง key เท่านั้น
-PubkeyAuthentication yes    # เปิดใช้ key
+PermitRootLogin no          # forbid root login by any method
+PasswordAuthentication no   # forbid passwords; keys only
+PubkeyAuthentication yes    # enable key auth
 ```
 
-**ไม่ได้ปิด SSH** — SSH ยังทำงาน แค่เปลี่ยนกติกา
+**SSH is not disabled** — it still runs, only the rules change.
 
-| สิ่งที่ทำ | SSH ยังรัน | เข้าได้ไหม |
+| Action | SSH still running | Can you log in |
 |---|---|---|
-| `systemctl stop ssh` | ❌ | ❌ ทุกคน |
-| แก้ sshd_config | ✅ | ✅ เฉพาะ key + user ที่อนุญาต |
+| `systemctl stop ssh` | ❌ | ❌ Nobody |
+| Edit sshd_config | ✅ | ✅ Only with an allowed key + user |
 
-⚠️ Ubuntu ใหม่มี `/etc/ssh/sshd_config.d/*.conf` ที่ override ได้ → ต้องเช็คด้วย
+⚠️ Newer Ubuntu releases include `/etc/ssh/sshd_config.d/*.conf` files that can override settings → check those too.
 
 ---
 
 ## 5. UFW (Firewall)
 
-**แนวคิด: Whitelist** — ปิดทุกอย่างก่อน เปิดเฉพาะที่จำเป็น
+**Concept: whitelist** — block everything first, then open only what's needed.
 
-| คำสั่ง | ความหมาย |
+| Command | Meaning |
 |---|---|
-| `default deny incoming` | ขาเข้าที่ไม่มีกฎ = บล็อก |
-| `default allow outgoing` | ขาออกอนุญาต (apt, docker pull, API) |
-| `allow 22/tcp` | เปิด SSH |
+| `default deny incoming` | Incoming traffic with no matching rule is blocked |
+| `default allow outgoing` | Outgoing traffic is allowed (apt, docker pull, APIs) |
+| `allow 22/tcp` | Open SSH |
 | `allow 80/tcp` | HTTP (ACME challenge + redirect) |
 | `allow 443/tcp` | HTTPS |
-| `enable` | เริ่มบังคับใช้ |
+| `enable` | Start enforcing the rules |
 
-**จุดสำคัญ:**
-- `ufw default ...` เป็น **policy** ไม่ใช่ **rule** → ไม่โชว์ใน `ufw show added`
-- ดู policy: `grep DEFAULT_ /etc/default/ufw`
-- UFW เป็น **stateful** — response ของ connection ที่เราตั้งไปถูกอนุญาตอัตโนมัติ
+**Key points:**
+- `ufw default ...` is a **policy**, not a **rule** → it does not show up in `ufw show added`
+- View policies: `grep DEFAULT_ /etc/default/ufw`
+- UFW is **stateful** — responses to connections we initiated are allowed automatically
 
-### 🐳 Docker ไม่สนใจ UFW!
+### 🐳 Docker ignores UFW!
 
-Docker เขียน iptables เอง → `ports: "3001:3001"` จะเปิดสู่อินเทอร์เน็ตแม้ UFW deny
+Docker writes its own iptables rules → `ports: "3001:3001"` exposes the port to the internet even when UFW denies it.
 
-แก้:
-- อย่า publish port ออก (ให้ reverse proxy ผ่าน docker network)
-- หรือ bind `127.0.0.1:3001:3001`
-- หรือใช้ `ufw-docker`
+Fixes:
+- Don't publish the port; let the reverse proxy reach it over the Docker network
+- Or bind to `127.0.0.1:3001:3001`
+- Or use `ufw-docker`
 
 ---
 
 ## 6. fail2ban
 
-เฝ้า log (`/var/log/auth.log`) แล้วแบน IP ที่ login ผิดซ้ำๆ
+Watches logs (`/var/log/auth.log`) and bans IPs that repeatedly fail logins.
 
 ```bash
 sudo fail2ban-client status
 sudo fail2ban-client status sshd
 ```
 
-- ค่าเริ่มต้น Ubuntu: jail `sshd` เปิดอยู่แล้ว
-- `bantime` เริ่มต้น 10 นาที, `maxretry` 5
+- Ubuntu default: the `sshd` jail is already enabled
+- Default `bantime` is 10 minutes, `maxretry` is 5
 
-> `fail2ban-client` ต้อง `sudo` เพราะคุยกับ socket ที่ root เท่านั้น
+> `fail2ban-client` needs `sudo` because it talks to a root-only socket.
 
 ---
 
 ## 7. Swap
 
-พื้นที่บนดิสก์ที่ใช้เป็น RAM สำรอง
+Disk space used as extra RAM.
 
 ```
-RAM = โต๊ะทำงาน
-Swap = ลิ้นชัก (ของไม่ใช้ย้ายไปพัก)
+RAM = desktop
+Swap = drawer (unused items are moved there temporarily)
 ```
 
-- ช้ากว่า RAM มาก → ไม่ใช่ทางแก้ RAM น้อย แต่เป็น **ตาข่ายกันเครื่อง crash**
-- เหมาะกับตอน build Docker / query หนักชั่วคราว
+- Much slower than RAM → not a fix for low RAM, but a **safety net against crashes**
+- Useful during Docker builds or temporary heavy queries
 
-### คำสั่ง
+### Commands
 
 ```bash
-fallocate -l 2G /swapfile   # สร้างไฟล์
-chmod 600 /swapfile         # root เท่านั้น
-mkswap /swapfile            # ฟอร์แมต
-swapon /swapfile            # เปิดใช้
-# fstab = ให้เปิดทุก boot
+fallocate -l 2G /swapfile   # create the file
+chmod 600 /swapfile         # root only
+mkswap /swapfile            # format
+swapon /swapfile            # enable
+# fstab = enable on every boot
 ```
 
 ### swappiness
 
 ```
-60 = ดึงไป swap บ่อย (ค่าเริ่มต้น)
-10 = ใช้ RAM ก่อน เหมาะกับ VPS RAM พอ
+60 = swap aggressively (default)
+10 = prefer RAM, suited to a VPS with enough RAM
 ```
 
-### ระวัง
-- `Text file busy` = swap ทำงานอยู่แล้ว
-- `tee -a` ต้องมี `-a`
+### Watch out
+- `Text file busy` = swap is already active
+- `tee -a` must include `-a`
 
 ---
 
@@ -183,30 +183,30 @@ swapon /swapfile            # เปิดใช้
 ### Image vs Container
 
 ```
-Image     = แม่พิมพ์ (read-only)
-Container = ตัวที่รันจริง (เขียนได้)
+Image     = template (read-only)
+Container = running instance (writable)
 ```
 
-- Image มาจาก Docker Hub หรือ build จาก Dockerfile
-- Container หลายตัวสร้างจาก image เดียวได้
+- Images come from Docker Hub or are built from a Dockerfile
+- Multiple containers can be created from the same image
 
-### Volume
+### Volumes
 
-ที่เก็บข้อมูลถาวร นอก container
+Persistent storage outside the container.
 
-| ชนิด | ตัวอย่าง | เหมาะกับ |
+| Type | Example | Best for |
 |---|---|---|
-| named volume | `pgdata:/var/lib/postgresql/data` | database |
-| bind mount | `./config:/app/config` | config |
+| named volume | `pgdata:/var/lib/postgresql/data` | databases |
+| bind mount | `./config:/app/config` | config files |
 
-Named volume เก็บที่ `/var/lib/docker/volumes/<project>_<name>/_data`
+Named volumes are stored at `/var/lib/docker/volumes/<project>_<name>/_data`.
 
-### Network
+### Networks
 
-Container ใน network เดียวกันคุยกันด้วย **ชื่อ service** ได้เลย
-เช่น app ต่อ DB ด้วย hostname `db` (ไม่ใช่ localhost)
+Containers on the same network can reach each other by **service name**.
+For example, the app connects to the database using hostname `db` (not `localhost`).
 
-### คำสั่งพื้นฐาน
+### Basic commands
 
 ```bash
 docker images
@@ -222,7 +222,7 @@ docker system df
 
 ## 9. Docker Compose
 
-นิยามหลาย service ในไฟล์ YAML เดียว
+Defines multiple services in a single YAML file.
 
 ```yaml
 services:
@@ -247,45 +247,45 @@ networks:
   web:
 ```
 
-### จุดสำคัญ
+### Key points
 
-| คีย์ | ทำอะไร |
+| Key | What it does |
 |---|---|
-| `restart: unless-stopped` | ขึ้นเองเมื่อตาย/reboot |
-| `healthcheck` | เช็คว่าพร้อมจริง |
-| `depends_on.condition` | รอให้ dependency healthy ก่อน |
-| `env_file` | โหลดตัวแปรจาก `.env` |
-| `$$` | escape `$` ใน compose |
+| `restart: unless-stopped` | Restarts on failure or reboot |
+| `healthcheck` | Verifies the service is actually ready |
+| `depends_on.condition` | Waits for a dependency to become healthy |
+| `env_file` | Loads variables from `.env` |
+| `$$` | Escapes `$` in Compose |
 
-### คำสั่ง
+### Commands
 
 ```bash
 docker compose up -d --build
 docker compose ps
 docker compose logs -f app
 docker compose restart app
-docker compose down          # ข้อมูลยังอยู่
-docker compose down -v       # ⚠️ ลบ volume ด้วย
+docker compose down          # data is preserved
+docker compose down -v       # ⚠️ also deletes volumes
 ```
 
 ---
 
 ## 10. Reverse Proxy (Traefik)
 
-**ทำหน้าที่:** รับ traffic ที่พอร์ต 80/443 แล้วส่งต่อให้ container ข้างใน
+**Role:** accepts traffic on ports 80/443 and forwards it to containers inside.
 
 ```
 Internet → Traefik:443 → app:3000
 ```
 
-**ทำไมต้องมี:**
-- container ไม่ควร expose พอร์ตออกนอกโดยตรง
-- จัดการ TLS ที่เดียว
-- หลาย service ใช้ 80/443 ร่วมกันได้ (แยกตาม domain)
+**Why it's needed:**
+- Containers should not expose ports directly to the outside
+- TLS is managed in one place
+- Multiple services can share 80/443 (routed by domain)
 
-### Traefik ตั้งค่าด้วย labels
+### Traefik is configured through labels
 
-Traefik อ่าน label ของ container ผ่าน Docker socket แล้วสร้าง router/service ให้อัตโนมัติ:
+Traefik reads container labels from the Docker socket and creates routers/services automatically:
 
 ```yaml
 labels:
@@ -296,16 +296,16 @@ labels:
   - "traefik.http.services.shorten.loadbalancer.server.port=3000"
 ```
 
-| คำ | ความหมาย |
+| Term | Meaning |
 |---|---|
-| EntryPoint | ประตูรับ traffic (`web`=80, `websecure`=443) |
-| Router | กฎว่า request ไหนไป service ไหน |
-| Service | ปลายทาง + พอร์ตภายใน container |
-| CertResolver | ชุดตั้งค่าขอ certificate (เช่น `letsencrypt`) |
+| EntryPoint | Traffic entry port (`web`=80, `websecure`=443) |
+| Router | Rule deciding which requests go to which service |
+| Service | Destination + internal container port |
+| CertResolver | Certificate-issuance configuration (e.g. `letsencrypt`) |
 
-**Static vs dynamic config:** entrypoint/certresolver ตั้งตอนรัน Traefik (static) ส่วน router/service มาจาก labels (dynamic — เปลี่ยนแล้วมีผลทันที)
+**Static vs dynamic config:** entrypoints and certresolvers are set when Traefik starts (static), while routers/services come from labels (dynamic — changes take effect immediately).
 
-### ถ้าใช้ Nginx (ทางเลือก)
+### If using Nginx (alternative)
 
 ```nginx
 location / {
@@ -316,24 +316,24 @@ location / {
 }
 ```
 
-`X-Forwarded-Proto` ทำให้แอปรู้ว่าผู้ใช้เข้ามาแบบ https (ต้องตั้ง `trust proxy` ใน Express ด้วย)
+`X-Forwarded-Proto` tells the app the request came in over HTTPS (Express must also set `trust proxy`).
 
 ---
 
 ## 11. Let's Encrypt / ACME
 
-ใบรับรอง SSL ฟรี อายุ 90 วัน ต่ออายุอัตโนมัติ
+Free SSL certificates, valid for 90 days, renewed automatically.
 
-**HTTP-01 challenge:** เซิร์ฟเวอร์ Let's Encrypt จะเรียก `http://domain/.well-known/acme-challenge/...` ผ่านพอร์ต 80
-→ **จึงต้องเปิดพอร์ต 80 ไว้เสมอ**
+**HTTP-01 challenge:** the Let's Encrypt server requests `http://domain/.well-known/acme-challenge/...` on port 80
+→ **so port 80 must always remain open**
 
-**ACME** คือโปรโตคอลที่ใช้ขอ cert อัตโนมัติ (Let's Encrypt คือ CA ที่รองรับ ACME)
-**CertResolver** คือชุดตั้งค่า ACME ที่ตั้งชื่อไว้ใน Traefik เช่น `letsencrypt`
+**ACME** is the protocol used to request certificates automatically (Let's Encrypt is a CA that supports ACME).
+A **CertResolver** is a named ACME configuration in Traefik, such as `letsencrypt`.
 
-ในโปรเจกต์นี้ Traefik ขอ/ต่ออายุ cert เองเมื่อมี router ที่อ้าง `tls.certresolver`
-ไม่ต้องมี certbot และไม่ต้องตั้ง cron ต่ออายุ
+In this project, Traefik requests and renews certificates whenever a router references `tls.certresolver`.
+No certbot and no renewal cron job are needed.
 
-ถ้าใช้ Nginx + Certbot (ทางเลือก):
+If using Nginx + Certbot (alternative):
 
 ```bash
 certbot certonly --webroot -w /var/www/certbot -d s.example.com
@@ -344,15 +344,15 @@ certbot renew --dry-run
 
 ## 12. Monitoring
 
-**Uptime Kuma** = เช็คเป็นระยะว่า service ตอบไหม แล้วแจ้งเตือน
+**Uptime Kuma** periodically checks whether a service responds and sends alerts.
 
-- ตั้ง interval 60s
-- ชี้ไปที่ `/health`
-- แจ้งเตือนผ่าน Discord/Telegram/Email
+- Interval: 60s
+- Target: `/health`
+- Notifications via Discord/Telegram/Email
 
-**ทำไมสำคัญ:** รู้ปัญหาก่อน user
+**Why it matters:** learn about problems before users do.
 
-**Health check ที่ดี** ต้องเช็ค dependency จริง (DB) ไม่ใช่แค่ตอบ ok
+**A good health check** verifies real dependencies (DB), not just returning ok.
 
 ---
 
@@ -362,37 +362,37 @@ certbot renew --dry-run
 pg_dump | gzip > backup.sql.gz
 ```
 
-**กฎเหล็ก:** backup ที่ไม่เคยทดสอบ restore = **ไม่มี backup**
+**Golden rule:** a backup that has never been restore-tested is **not a backup**.
 
 ```bash
 gunzip -c backup.sql.gz | psql ...
 ```
 
-**Offsite:** เก็บสำเนาที่อื่นด้วย (rclone → cloud) กัน VPS พังแล้วหายทั้งคู่
+**Offsite:** keep a copy elsewhere too (rclone → cloud) so losing the VPS doesn't lose both.
 
 ---
 
 ## 14. CI/CD
 
 ```
-git push → GitHub Actions → SSH เข้า VPS → git pull + compose up
+git push → GitHub Actions → SSH into VPS → git pull + compose up
 ```
 
-**ทำไม:** deploy อัตโนมัติ, ลด human error, เป็นสกิลที่บริษัทต้องการ
+**Why:** automated deploys, fewer human errors, and a skill companies expect.
 
-**Secrets** เก็บใน GitHub ไม่ใช่ในโค้ด
+**Secrets** live in GitHub, not in the code.
 
 ---
 
-## 15. หลักความปลอดภัยที่ใช้ในโปรเจกต์นี้
+## 15. Security principles applied in this project
 
-| หลัก | ทำอย่างไร |
+| Principle | How it's applied |
 |---|---|
-| Least privilege | user ธรรมดา + sudo, container `USER node` |
+| Least privilege | Regular user + sudo, container `USER node` |
 | Secrets out of code | `.env` + `.gitignore` + `.dockerignore` |
 | Defense in depth | UFW + fail2ban + key-only SSH |
-| Parameterized query | `$1, $2` กัน SQL injection |
-| Escape output | `textContent` กัน XSS |
+| Parameterized queries | `$1, $2` prevent SQL injection |
+| Escape output | `textContent` prevents XSS |
 | Non-root container | `USER node` |
 | Minimal image | Alpine + multi-stage |
 | Graceful shutdown | SIGTERM + close pool |

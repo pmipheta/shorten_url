@@ -2,33 +2,33 @@
 
 [![CI](https://github.com/pmipheta/shorten_url/actions/workflows/ci.yml/badge.svg)](https://github.com/pmipheta/shorten_url/actions/workflows/ci.yml)
 
-URL shortener แบบ full stack — Express + PostgreSQL + Redis + Traefik + Docker Compose
-โปรเจกต์สำหรับฝึกและใช้ใส่ resume (self-hosted production stack)
+A full-stack URL shortener — Express + PostgreSQL + Redis + Traefik + Docker Compose.
+A project for practice and for the resume (self-hosted production stack).
 
 **Container image:** `ghcr.io/pmipheta/shorten-url` (tag `sha-<commit>` / `latest`)
 
-## 📚 เอกสารประกอบ
+## 📚 Documentation
 
-ชุดเอกสารสรุปทุกอย่าง (แนวคิด, runbook, คำสั่ง, error, สภาพ VPS, คำถามสัมภาษณ์) อยู่ใน [`docs/`](docs/README.md)
+The full documentation set (concepts, runbook, commands, errors, VPS state, interview questions) lives in [`docs/`](docs/README.md).
 
-| ไฟล์ | เนื้อหา |
+| File | Contents |
 |---|---|
-| [docs/01-OVERVIEW.md](docs/01-OVERVIEW.md) | ภาพรวม + สถาปัตยกรรม + สถานะ |
-| [docs/02-RUNBOOK.md](docs/02-RUNBOOK.md) | ขั้นตอน Phase 0–10 |
-| [docs/03-CONCEPTS.md](docs/03-CONCEPTS.md) | ความรู้พื้นฐาน |
-| [docs/04-COMMANDS.md](docs/04-COMMANDS.md) | ชีตคำสั่ง |
-| [docs/05-TROUBLESHOOTING.md](docs/05-TROUBLESHOOTING.md) | error + วิธีแก้ |
-| [docs/06-VPS-STATE.md](docs/06-VPS-STATE.md) | สภาพเครื่องจริง + Traefik |
-| [docs/07-CODE-EXPLAINED.md](docs/07-CODE-EXPLAINED.md) | อธิบายโค้ด |
-| [docs/08-RESUME.md](docs/08-RESUME.md) | resume + สัมภาษณ์ |
+| [docs/01-OVERVIEW.md](docs/01-OVERVIEW.md) | Overview + architecture + status |
+| [docs/02-RUNBOOK.md](docs/02-RUNBOOK.md) | Phase 0–10 steps |
+| [docs/03-CONCEPTS.md](docs/03-CONCEPTS.md) | Fundamentals |
+| [docs/04-COMMANDS.md](docs/04-COMMANDS.md) | Command cheat sheet |
+| [docs/05-TROUBLESHOOTING.md](docs/05-TROUBLESHOOTING.md) | Errors + fixes |
+| [docs/06-VPS-STATE.md](docs/06-VPS-STATE.md) | Actual machine state + Traefik |
+| [docs/07-CODE-EXPLAINED.md](docs/07-CODE-EXPLAINED.md) | Code walkthrough |
+| [docs/08-RESUME.md](docs/08-RESUME.md) | Resume + interview |
 
-## สถาปัตยกรรม
+## Architecture
 
 ```
                 Internet
                    │
               ┌────▼─────┐
-              │ Traefik  │  80 / 443 + Let's Encrypt (มีอยู่แล้วบน VPS)
+              │ Traefik  │  80 / 443 + Let's Encrypt (already on the VPS)
               └────┬─────┘
                    │ docker network
         ┌──────────▼──────────┐
@@ -36,14 +36,14 @@ URL shortener แบบ full stack — Express + PostgreSQL + Redis + Traefik + 
         └───┬─────────────┬───┘
             │             │
       ┌─────▼────┐   ┌────▼─────┐
-      │ Postgres │   │  Redis   │  cache 1 ชม.
+      │ Postgres │   │  Redis   │  1-hour cache
       └──────────┘   └──────────┘
 
-  Uptime Kuma (homelab) — monitoring ผ่าน SSH tunnel :3001
-  Traefik จัดการ certificate ให้อัตโนมัติ (ไม่ต้องมี certbot ใน repo)
+  Uptime Kuma (homelab) — monitoring via SSH tunnel :3001
+  Traefik manages certificates automatically (no certbot in this repo)
 ```
 
-## โครงสร้างไฟล์
+## File structure
 
 ```
 shorten_url/
@@ -59,32 +59,32 @@ shorten_url/
 ├── .gitignore
 ├── .gitattributes
 ├── .env.example
-├── .env              # สร้างจาก .env.example (ห้าม commit)
+├── .env              # created from .env.example (never commit)
 └── README.md
 ```
 
 ## API
 
-| Method | Path | คำอธิบาย |
+| Method | Path | Description |
 |---|---|---|
-| GET | `/` | หน้าเว็บสำหรับย่อลิงก์ |
-| GET | `/health` | health check (ใช้กับ Docker / Uptime Kuma) |
+| GET | `/` | Web page for shortening links |
+| GET | `/health` | Health check (used by Docker / Uptime Kuma) |
 | POST | `/shorten` | `{ "url": "https://..." }` → `{ "code", "short" }` |
-| GET | `/:code` | redirect ไป URL ต้นฉบับ |
+| GET | `/:code` | Redirect to the original URL |
 
-## รันในเครื่อง (ต้องมี Docker)
+## Run locally (Docker required)
 
 ```bash
 cp .env.example .env
-# แก้ POSTGRES_PASSWORD และ DATABASE_URL ให้ตรงกัน
+# Make POSTGRES_PASSWORD and DATABASE_URL match
 
 docker compose up -d --build
 docker compose ps
 ```
 
-เปิด http://localhost:3000 (พอร์ตผูกกับ `127.0.0.1` เท่านั้น)
+Open http://localhost:3000 (the port is bound to `127.0.0.1` only).
 
-ทดสอบ API:
+Test the API:
 
 ```bash
 curl -s -X POST http://localhost:3000/shorten \
@@ -94,25 +94,25 @@ curl -s -X POST http://localhost:3000/shorten \
 curl -I http://localhost:3000/<code>
 ```
 
-## Deploy บน VPS
+## Deploy on the VPS
 
 ```bash
-# 1. บน VPS
+# 1. On the VPS
 sudo mkdir -p /opt/shorten_url
 sudo chown -R deployer:deployer /opt/shorten_url
 
-# 2. clone โปรเจกต์ (หรือ rsync/scp จากเครื่องตัวเอง)
+# 2. Clone the project (or rsync/scp from your own machine)
 git clone <repo-url> /opt/shorten_url
 cd /opt/shorten_url
 
-# 3. สร้าง .env
+# 3. Create .env
 cp .env.example .env
-nano .env            # ตั้งรหัสผ่านจริง + APP_URL=https://shorten.srv1971066.hstgr.cloud
+nano .env            # set real passwords + APP_URL=https://shorten.srv1971066.hstgr.cloud
 
-# 4. login GHCR (package เป็น private)
-echo "<PAT อ่าน packages>" | docker login ghcr.io -u pmipheta --password-stdin
+# 4. Log in to GHCR (the package is private)
+echo "<PAT with packages read access>" | docker login ghcr.io -u pmipheta --password-stdin
 
-# 5. รัน image ที่ CI build ไว้
+# 5. Run the image built by CI
 docker compose pull app
 docker compose up -d --no-build --remove-orphans
 docker compose ps
@@ -121,8 +121,8 @@ docker compose logs -f app
 
 ## HTTPS (Traefik + Let's Encrypt)
 
-repo นี้ **ไม่มี nginx/certbot** — ใช้ Traefik ที่มีอยู่บน VPS เป็น reverse proxy
-โดยประกาศผ่าน labels ใน `docker-compose.yml`:
+This repo has **no nginx/certbot** — it uses the Traefik instance already running on the VPS as the reverse proxy,
+configured through labels in `docker-compose.yml`:
 
 ```yaml
 labels:
@@ -133,12 +133,12 @@ labels:
   - "traefik.http.services.shorten.loadbalancer.server.port=3000"
 ```
 
-- Traefik ขอ certificate ให้อัตโนมัติเมื่อมี request แรกเข้ามาที่โดเมน
-- HTTP → HTTPS redirect ถูกตั้งไว้ที่ Traefik แล้ว (entrypoint `web`)
-- certificate เก็บใน volume `traefik_traefik-letsencrypt` และ renew เอง
-- เปลี่ยนโดเมน: แก้ `Host(...)` ใน label แล้ว `docker compose up -d`
+- Traefik requests the certificate automatically on the first request to the domain
+- The HTTP → HTTPS redirect is already configured in Traefik (the `web` entrypoint)
+- Certificates are stored in the `traefik_traefik-letsencrypt` volume and renewed automatically
+- To change the domain: edit `Host(...)` in the label, then run `docker compose up -d`
 
-ตรวจสอบ:
+Verify:
 
 ```bash
 curl -sI https://shorten.srv1971066.hstgr.cloud/health
@@ -151,12 +151,12 @@ echo | openssl s_client -connect shorten.srv1971066.hstgr.cloud:443 -servername 
 chmod +x scripts/backup.sh
 ./scripts/backup.sh
 
-# ตั้ง cron ทุกคืนตี 3
+# Schedule a cron job at 3 AM every night
 crontab -e
 # 0 3 * * * /opt/shorten_url/scripts/backup.sh >> /var/log/shorten-backup.log 2>&1
 ```
 
-ทดสอบ restore (สำคัญ — backup ที่ไม่เคย restore = ไม่มี backup):
+Test the restore (important — a backup that has never been restored is no backup):
 
 ```bash
 gunzip -c /opt/backups/shorten_url/db-XXXX.sql.gz \
@@ -165,17 +165,17 @@ gunzip -c /opt/backups/shorten_url/db-XXXX.sql.gz \
 
 ## Monitoring
 
-ใช้ `homelab-uptime-kuma` ที่มีอยู่แล้วบน VPS (ไม่รันตัวใหม่)
-เข้าใช้งานผ่าน SSH tunnel:
+Uses the existing `homelab-uptime-kuma` on the VPS (no new instance is run).
+Access it through an SSH tunnel:
 
 ```bash
 ssh -L 3001:127.0.0.1:3001 deployer@YOUR_VPS_IP
-# แล้วเปิด http://localhost:3001
+# then open http://localhost:3001
 ```
 
-สร้าง monitor ชี้ไปที่ `https://shorten.srv1971066.hstgr.cloud/health` ทุก 60 วินาที
+Create a monitor pointing at `https://shorten.srv1971066.hstgr.cloud/health` every 60 seconds.
 
-แอปยังเปิด `/metrics` (Prometheus format) ไว้ให้ stack observability ดึงไปวาดกราฟ:
+The app also exposes `/metrics` (Prometheus format) for the observability stack to scrape and graph:
 
 ```text
 http_requests_total{method,route,status}
@@ -184,13 +184,13 @@ http_requests_in_flight
 + process/nodejs default metrics
 ```
 
-`/metrics` ถูกตัดออกจาก Traefik router (`!PathPrefix(`/metrics`)`) จึงเข้าถึงได้เฉพาะ
-ภายใน Docker network เท่านั้น ไม่เปิดสู่ internet
+`/metrics` is excluded from the Traefik router (`!PathPrefix(`/metrics`)`), so it is reachable only
+inside the Docker network and is not exposed to the internet.
 
 ## CI/CD (GitHub Actions)
 
-ไม่มี SSH key และไม่ต้องเปิด port 22 — ใช้ **self-hosted runner** บน VPS
-(`~/actions-runner-shorten`, ชื่อ `vps-shorten`) เหมือนโปรเจกต์ infra-map
+No SSH key and no port 22 required — this uses a **self-hosted runner** on the VPS
+(`~/actions-runner-shorten`, named `vps-shorten`), the same as the infra-map project.
 
 ```text
 CI (ubuntu-latest)
@@ -199,65 +199,65 @@ CI (ubuntu-latest)
  └─ push → ghcr.io/pmipheta/shorten-url:sha-<commit>, :latest
         │
         ▼
-Deploy (self-hosted runner บน VPS)
+Deploy (self-hosted runner on the VPS)
  ├─ sync compose files → /opt/shorten_url
  ├─ docker login ghcr.io
- ├─ IMAGE_TAG=sha-<commit> ลง .env
+ ├─ IMAGE_TAG=sha-<commit> written to .env
  ├─ docker compose pull app
  ├─ docker compose up -d --no-build
- └─ smoke test ผ่าน https
+ └─ smoke test over HTTPS
 ```
 
-VPS ไม่ build เองแล้ว — ใช้ image ที่ CI build และ test ผ่านเท่านั้น
+The VPS no longer builds anything — it only runs images that CI has built and tested.
 
-> secrets `VPS_HOST` / `VPS_USER` / `VPS_SSH_KEY` ไม่ได้ใช้แล้ว ลบออกได้
-> (เหลือ `GITHUB_TOKEN` ที่ GitHub ให้มาอัตโนมัติ)
+> The `VPS_HOST` / `VPS_USER` / `VPS_SSH_KEY` secrets are no longer used and can be removed
+> (only `GITHUB_TOKEN`, provided automatically by GitHub, remains).
 
 ### Rollback
 
-ทุก deploy มี tag เป็น commit SHA เต็ม เก็บอยู่ใน GHCR จึงย้อนกลับได้ทันทีโดยไม่ต้องแก้โค้ด:
+Every deploy is tagged with the full commit SHA and stored in GHCR, so you can roll back immediately without changing code:
 
 ```bash
-# บน VPS
+# On the VPS
 cd /opt/shorten_url
-sed -i 's|^IMAGE_TAG=.*|IMAGE_TAG=sha-<commit-เก่า>|' .env
+sed -i 's|^IMAGE_TAG=.*|IMAGE_TAG=sha-<previous-commit>|' .env
 docker compose pull app
 docker compose up -d --no-build
 ```
 
-หรือไปที่ Actions → **Rollback** → Run workflow → ใส่ tag ที่ต้องการ
+Or go to Actions → **Rollback** → Run workflow → enter the desired tag.
 
-## คำสั่งที่ใช้บ่อย
+## Common commands
 
 ```bash
 docker compose up -d --build     # build + start
-docker compose ps                # ดูสถานะ
-docker compose logs -f app       # ดู log แอป
-docker compose restart app       # restart เฉพาะแอป
-docker compose down              # หยุดทั้งหมด (ข้อมูลยังอยู่)
-docker compose exec db psql -U shorten -d shorten   # เข้า psql
-docker stats                     # ดูการใช้ CPU/RAM
+docker compose ps                # check status
+docker compose logs -f app       # follow app logs
+docker compose restart app       # restart the app only
+docker compose down              # stop everything (data is preserved)
+docker compose exec db psql -U shorten -d shorten   # open psql
+docker stats                     # CPU/RAM usage
 ```
 
-## ความปลอดภัย
+## Security
 
-- `.env` ไม่ขึ้น git (อยู่ใน `.gitignore` และ `.dockerignore`)
-- container รันด้วย `USER node` (ไม่ใช่ root)
-- เฉพาะ Traefik ที่เปิดพอร์ต 80/443 — app ผูกแค่ `127.0.0.1:3000`, db/redis อยู่แต่ใน docker network
-- Redis ไม่มีรหัสผ่าน แต่ไม่ถูก expose ออกนอก — ถ้าต้องการเพิ่ม ใช้ `--requirepass`
-- UFW: เปิดเฉพาะ 22, 80, 443
+- `.env` is not tracked by git (listed in `.gitignore` and `.dockerignore`)
+- Containers run as `USER node` (not root)
+- Only Traefik exposes ports 80/443 — the app binds only `127.0.0.1:3000`, and db/redis stay inside the Docker network
+- Redis has no password but is not exposed externally — use `--requirepass` if you want one
+- UFW: only ports 22, 80, and 443 are open
 
 ## Troubleshooting
 
-| อาการ | สาเหตุ | แก้ |
+| Symptom | Cause | Fix |
 |---|---|---|
-| `app` restart loop | ต่อ DB ไม่ได้ | `docker compose logs app` |
-| `db` unhealthy | รหัสผ่านไม่ตรงกับ `DATABASE_URL` | ตรวจ `.env` |
-| 502 Bad Gateway | app ยังไม่ขึ้น / พอร์ตผิด | `docker compose ps`, `logs app` |
-| หน้าเว็บโหลดช้า | ยังไม่มี SSL / DNS ยังไม่ชี้ | ตรวจ A record |
-| `^M: bad interpreter` ตอนรัน backup | ไฟล์เป็น CRLF | `sed -i 's/\r$//' scripts/backup.sh` |
+| `app` restart loop | Cannot connect to the database | `docker compose logs app` |
+| `db` unhealthy | Password does not match `DATABASE_URL` | Check `.env` |
+| 502 Bad Gateway | App not up yet / wrong port | `docker compose ps`, `logs app` |
+| Web page loads slowly | SSL not issued yet / DNS not pointing yet | Check the A record |
+| `^M: bad interpreter` when running backup | File has CRLF line endings | `sed -i 's/\r$//' scripts/backup.sh` |
 
-## Resume bullets (ตัวอย่าง)
+## Resume bullets (examples)
 
 > Built and deployed a containerized URL shortener on a VPS (Docker Compose, Express, PostgreSQL, Redis, Traefik) with automated HTTPS via Let's Encrypt, nightly database backups, Uptime Kuma monitoring, and GitHub Actions CI/CD for zero-downtime deploys.
 

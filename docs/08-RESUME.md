@@ -2,29 +2,16 @@
 
 ---
 
-## 1. วิธีเล่าโปรเจกต์นี้ใน resume
+## 1. How to describe this project on a resume
 
-### บรรทัดเดียว (one-liner)
+### One-liner
 
-**ไทย:**
-> พัฒนาและ deploy เว็บย่อลิงก์แบบ containerized บน VPS (Docker Compose, Express, PostgreSQL, Redis, Traefik) พร้อม HTTPS อัตโนมัติ, backup ฐานข้อมูลรายคืน, monitoring และ CI/CD ด้วย GitHub Actions
-
-**อังกฤษ:**
 > Built and deployed a containerized URL shortener on a VPS (Docker Compose, Express, PostgreSQL, Redis, Traefik) with automated HTTPS, nightly database backups, uptime monitoring, and GitHub Actions CI/CD.
 
 ---
 
-### Bullet points (เลือก 3–5 ข้อ)
+### Bullet points (pick 3–5)
 
-**ไทย:**
-- ออกแบบสถาปัตยกรรม multi-container (app, PostgreSQL, Redis, reverse proxy) ด้วย Docker Compose พร้อม healthcheck และ dependency ordering
-- ตั้งค่า HTTPS อัตโนมัติด้วย Traefik + Let's Encrypt (ACME HTTP-01) ผ่าน container labels
-- ทำระบบ backup ฐานข้อมูลอัตโนมัติ (pg_dump + gzip + retention) และทดสอบ restore จริง
-- ตั้ง monitoring ด้วย Uptime Kuma ตรวจ `/health` ทุก 60 วินาที พร้อมแจ้งเตือน
-- ทำ CI/CD ด้วย GitHub Actions ให้ deploy อัตโนมัติเมื่อ push ไป `main`
-- Hardening เซิร์ฟเวอร์: ปิด root/password SSH, ใช้ key-based auth, UFW, fail2ban, non-root container
-
-**อังกฤษ:**
 - Designed a multi-container architecture (app, PostgreSQL, Redis, reverse proxy) with Docker Compose, healthchecks, and dependency ordering.
 - Configured automatic HTTPS via Traefik + Let's Encrypt (ACME HTTP-01) using container labels.
 - Implemented automated database backups (pg_dump + gzip + retention) and verified restore.
@@ -34,115 +21,111 @@
 
 ---
 
-### ตัวเลขที่ควรวัดและใส่ (สำคัญ!)
+### Numbers worth measuring and including (important!)
 
-| ตัวชี้วัด | วิธีวัด | ตัวอย่าง |
+| Metric | How to measure | Example |
 |---|---|---|
 | Uptime | Uptime Kuma | 99.9% |
-| เวลา deploy | Actions log | ~40 วินาที |
-| ขนาด image | `docker images` | 150 MB |
+| Deploy time | Actions log | ~40 seconds |
+| Image size | `docker images` | 150 MB |
 | Lighthouse | Chrome DevTools | 95+ |
-| จำนวนลิงก์ | `SELECT count(*)` | 1,200 |
+| Number of links | `SELECT count(*)` | 1,200 |
 | Cache hit ratio | Redis `info stats` | 92% |
-| เวลา backup | log | 3 วินาที |
+| Backup time | log | 3 seconds |
 
-> ตัวเลขทำให้โปรเจกต์ "จับต้องได้" — อย่าเขียนแค่ "ทำเว็บย่อลิงก์"
+> Numbers make a project tangible — don't just write "built a URL shortener".
 
 ---
 
-## 2. โครงสร้างการเล่าในสัมภาษณ์ (STAR)
+## 2. Interview narrative structure (STAR)
 
-| | เนื้อหา |
+| | Content |
 |---|---|
-| **S**ituation | ต้องการโปรเจกต์ที่พิสูจน์ทักษะ production ไม่ใช่แค่เขียนโค้ด |
-| **T**ask | สร้างเว็บที่ deploy จริง มี HTTPS, backup, monitoring, CI/CD |
+| **S**ituation | Wanted a project that proves production skills, not just coding |
+| **T**ask | Build a real deployed web app with HTTPS, backups, monitoring, and CI/CD |
 | **A**ction | Docker Compose + Express + Postgres + Redis, hardening, Traefik + Let's Encrypt, Actions |
-| **R**esult | เว็บทำงานจริง, deploy อัตโนมัติ, backup/restore ผ่าน, monitor แจ้งเตือนได้ |
+| **R**esult | Live app, automated deploys, backups/restores verified, working alerting |
 
 ---
 
-## 3. คำถามสัมภาษณ์ที่ควรเตรียม
+## 3. Interview questions to prepare for
 
 ### DevOps / Infra
 
-**Q: ถ้า database ล่มกลางดึก จะรู้ได้ยังไง?**
-> Uptime Kuma เช็ค `/health` ทุก 60 วิ ซึ่ง query `SELECT 1` กับ DB จริง — ถ้า DB ล่ม endpoint จะตอบ 503 และ Kuma แจ้งเตือนผ่าน Telegram/Discord
+**Q: If the database goes down at 2 AM, how would you know?**
+> Uptime Kuma checks `/health` every 60s, which runs `SELECT 1` against the real DB — if the DB is down the endpoint returns 503 and Kuma alerts via Telegram/Discord.
 
-**Q: deploy ยังไง?**
-> push ไป `main` → CI (test/build) → push image ขึ้น GHCR (`sha-<commit>`) → self-hosted runner บน VPS (`vps-shorten`) sync compose + `docker compose pull` ตาม tag แล้ว `up -d --no-build` ใช้เวลา ~40 วิ — VPS ไม่ build เอง
+**Q: How do you deploy?**
+> push to `main` → CI (test/build) → push the image to GHCR (`sha-<commit>`) → the self-hosted runner on the VPS (`vps-shorten`) syncs compose + runs `docker compose pull` for that tag, then `up -d --no-build`. Takes ~40 seconds — the VPS never builds anything itself.
 
-**Q: ถ้า deploy แล้วพัง จะ rollback ยังไง?**
-> ใช้ workflow **Rollback** (หรือเปลี่ยน `IMAGE_TAG=sha-<commit เก่า>` ใน `.env`) แล้ว `docker compose pull && up -d --no-build` — ย้อนได้ในไม่กี่วินาที ไม่ต้อง revert Git หรือ build ใหม่
+**Q: If a deploy breaks things, how do you roll back?**
+> Use the **Rollback** workflow (or change `IMAGE_TAG=sha-<old commit>` in `.env`), then `docker compose pull && up -d --no-build` — rolls back in seconds without reverting Git or rebuilding.
 
-**Q: backup ทำยังไง ทดสอบหรือยัง?**
-> cron ตี 3 รัน `pg_dump | gzip` เก็บ 7 วัน + rclone ขึ้น cloud และ**ทดสอบ restore จริง** ด้วย `gunzip | psql` (backup ที่ไม่เคย restore ถือว่าไม่มี backup)
+**Q: How do backups work? Have you tested them?**
+> A 3 AM cron runs `pg_dump | gzip`, keeps 7 days, plus rclone to cloud storage, and restores are **actually tested** with `gunzip | psql` (a backup that has never been restored doesn't count as a backup).
 
-**Q: container ปลอดภัยไหม?**
-> รันด้วย `USER node` ไม่ใช่ root, เฉพาะ reverse proxy ที่เปิดพอร์ต, DB/Redis อยู่แต่ใน docker network, secrets ผ่าน `.env` ไม่ bake เข้า image
+**Q: Are the containers secure?**
+> They run as `USER node`, not root; only the reverse proxy exposes ports; DB/Redis stay inside the Docker network; secrets come from `.env` and are never baked into the image.
 
-**Q: ทำไมใช้ Redis?**
-> cache-aside สำหรับ redirect — ลด load DB, TTL 1 ชม. และออกแบบให้ **fallback ไป DB ได้** ถ้า Redis ล่ม (health ยัง 200)
+**Q: Why use Redis?**
+> Cache-aside for redirects — reduces DB load, 1-hour TTL, and designed to **fall back to the DB** if Redis goes down (health still returns 200).
 
 ### Backend
 
-**Q: กัน SQL injection ยังไง?**
-> parameterized query `$1, $2` ทั้งหมด ไม่ต่อ string
+**Q: How do you prevent SQL injection?**
+> Parameterized queries (`$1, $2`) everywhere — no string concatenation.
 
-**Q: กัน XSS ยังไง?**
-> ฝั่ง client ใช้ `textContent` + `createElement` ไม่ใช้ `innerHTML`, ฝั่ง server validate URL scheme
+**Q: How do you prevent XSS?**
+> On the client, `textContent` + `createElement` instead of `innerHTML`; on the server, URL scheme validation.
 
-**Q: ถ้า nanoid สร้างรหัสซ้ำ?**
-> `nanoid(7)` = 62^7 ≈ 3.5 ล้านล้าน combinatorics และจับ error `23505` (unique violation) แล้ว retry สูงสุด 5 ครั้ง
+**Q: What if nanoid generates a duplicate code?**
+> `nanoid(7)` = 62^7 ≈ 3.5 trillion combinations, and the code catches error `23505` (unique violation) and retries up to 5 times.
 
-**Q: health check ควรเช็คอะไร?**
-> dependency จริง (DB) ไม่ใช่แค่ตอบ 200 — และแยก waterline ว่า Redis ไม่ critical
+**Q: What should a health check verify?**
+> Real dependencies (the DB), not just returning 200 — and it marks the waterline that Redis is non-critical.
 
-### Trade-offs (คำถามชอบถาม)
+### Trade-offs (a favorite interview topic)
 
-**Q: ทำไมไม่ใช้ Kubernetes?**
-> overkill สำหรับ 1 service — Compose เพียงพอและดูแลง่ายกว่า ถ้าต้อง scale ค่อยพิจารณา
+**Q: Why not Kubernetes?**
+> Overkill for one service — Compose is sufficient and easier to operate. Revisit if scaling becomes necessary.
 
-**Q: ทำไมไม่มี auth?**
-> จงใจเลี่ยง scope creep — โฟกัส infra ก่อน รู้ว่าต้องเพิ่มอะไร (rate limit, API key) และวางแผนไว้
+**Q: Why is there no auth?**
+> Deliberately avoided scope creep — focused on infra first, and knows what would be added (rate limiting, API keys) and how.
 
-**Q: ทำไมไม่เขียน test?**
-> โปรเจกต์นี้เน้น infra — แต่รู้ว่าควรมี integration test (supertest + testcontainers)
+**Q: Why are there no tests?**
+> This project focused on infra — but knows integration tests (supertest + testcontainers) should be added.
 
 ---
 
-## 4. สิ่งที่ "ควรรู้ว่ายังไม่มี" (พูดตรงๆ = ได้คะแนน)
+## 4. Things to openly acknowledge as missing (honesty scores points)
 
-| จุดอ่อน | วิธีแก้ถ้าทำต่อ |
+| Gap | How to address it if continuing |
 |---|---|
-| ไม่มี rate limiting | `express-rate-limit` หรือ Nginx limit |
-| Open redirect abuse | ตรวจ blocklist โดเมน |
-| ไม่มี analytics | ตาราง `clicks` + counter |
-| ไม่มี migration | Prisma / Knex |
-| ไม่มี test | Vitest + supertest |
-| Redis ไม่มี password | `requirepass` (แต่ไม่ expose อยู่แล้ว) |
-| ไม่มี log แบบ structured | pino |
+| No rate limiting | `express-rate-limit` or Nginx limits |
+| Open redirect abuse | Domain blocklist check |
+| No analytics | `clicks` table + counter |
+| No migrations | Prisma / Knex |
+| No tests | Vitest + supertest |
+| Redis has no password | `requirepass` (it isn't exposed anyway) |
+| No structured logging | pino |
 
-> การรู้จุดอ่อนและ **อธิบายเหตุผลที่ยังไม่ทำ** ดีกว่าการแกล้งทำเป็นสมบูรณ์แบบ
-
----
-
-## 5. หลักฐานที่ควรมีใน GitHub
-
-- [ ] README มี architecture diagram
-- [ ] Screenshot หน้าเว็บ HTTPS
-- [ ] Screenshot Uptime Kuma (สีเขียว)
-- [ ] Screenshot GitHub Actions (สีเขียว)
-- [ ] ตัวอย่าง API call + response
-- [ ] ขั้นตอน deploy และ restore
-- [ ] ระบุ trade-offs
-- [ ] License (ถ้า public)
+> Knowing your gaps and **explaining why they were left out** beats pretending everything is perfect.
 
 ---
 
-## 6. ประโยคสรุปปิดท้าย (ใช้ใน cover letter / LinkedIn)
+## 5. Evidence that should be on GitHub
 
-**ไทย:**
-> โปรเจกต์นี้ทำให้ผมเข้าใจว่า "การ deploy" ไม่ใช่แค่ `git push` แต่คือการออกแบบให้ระบบทนทาน ปลอดภัย และกู้คืนได้ — ผมจึงให้ความสำคัญกับ health check, backup ที่ทดสอบ restore ได้, และ CI/CD ตั้งแต่ต้น
+- [ ] README with an architecture diagram
+- [ ] Screenshot of the HTTPS web page
+- [ ] Screenshot of Uptime Kuma (green)
+- [ ] Screenshot of GitHub Actions (green)
+- [ ] Example API call + response
+- [ ] Deploy and restore steps
+- [ ] Trade-offs documented
+- [ ] License (if public)
 
-**อังกฤษ:**
+---
+
+## 6. Closing summary sentence (for a cover letter / LinkedIn)
+
 > This project taught me that "deploying" is more than a `git push` — it's designing for resilience, security, and recoverability. That's why health checks, tested backups, and CI/CD were part of the build from day one.

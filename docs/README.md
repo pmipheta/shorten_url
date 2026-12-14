@@ -1,56 +1,56 @@
-# 📚 เอกสารโปรเจกต์ shorten.url
+# 📚 shorten.url Project Documentation
 
-ชุดเอกสารนี้สรุป **ทุกอย่างที่คุยกัน** ตั้งแต่แนวคิด เลือกโปรเจกต์ ตั้งค่า VPS ไปจนถึง deploy, ความรู้พื้นฐาน, คำสั่ง, error ที่เจอจริง และคำถามสัมภาษณ์
+This documentation set summarizes **everything discussed** — from concepts, project selection, and VPS setup through deployment, fundamentals, commands, real errors encountered, and interview questions.
 
-ออกแบบให้ **พกไปเครื่องอื่นได้** — clone repo นี้แล้วอ่านได้ทันที
+It is designed to be **portable** — clone this repo and read it immediately.
 
-> ⚠️ **เอกสารทั้งหมดไม่มีรหัสผ่านจริง**
-> รหัสอยู่ในไฟล์ `.env` ซึ่งไม่ถูก commit ขึ้น Git
-> ถ้าเจอ `CHANGE_ME` ให้แทนด้วยค่าจริงจาก `.env`
+> ⚠️ **None of these documents contain real passwords**
+> Passwords live in `.env`, which is not committed to Git.
+> Whenever you see `CHANGE_ME`, replace it with the real value from `.env`.
 
 ---
 
-## ไฟล์ในชุดนี้
+## Files in this set
 
-| ไฟล์ | เนื้อหา | อ่านเมื่อ |
+| File | Contents | Read when |
 |---|---|---|
-| [`01-OVERVIEW.md`](01-OVERVIEW.md) | ภาพรวมโปรเจกต์ สถาปัตยกรรม สถานะปัจจุบัน | เริ่มอ่านครั้งแรก |
-| [`02-RUNBOOK.md`](02-RUNBOOK.md) | ขั้นตอน Phase 0–10 พร้อมคำสั่งทั้งหมด | ลงมือทำ |
-| [`03-CONCEPTS.md`](03-CONCEPTS.md) | ความรู้พื้นฐาน: VPS, SSH, UFW, Docker, volume ฯลฯ | อยากเข้าใจ "ทำไม" |
-| [`04-COMMANDS.md`](04-COMMANDS.md) | ชีตคำสั่งทั้งหมด + คำอธิบาย | ใช้ประจำวัน |
-| [`05-TROUBLESHOOTING.md`](05-TROUBLESHOOTING.md) | error ที่เจอจริง + วิธีแก้ | เจอปัญหา |
-| [`06-VPS-STATE.md`](06-VPS-STATE.md) | สภาพเครื่องจริง + ปัญหา Traefik + ทางเลือก deploy | ก่อน deploy |
-| [`07-CODE-EXPLAINED.md`](07-CODE-EXPLAINED.md) | อธิบายโค้ดทีละไฟล์/บรรทัด | อยากเข้าใจโค้ด |
-| [`08-RESUME.md`](08-RESUME.md) | วิธีเขียนลง resume + คำถามสัมภาษณ์ | ก่อนสมัครงาน |
+| [`01-OVERVIEW.md`](01-OVERVIEW.md) | Project overview, architecture, current status | First time reading |
+| [`02-RUNBOOK.md`](02-RUNBOOK.md) | Phase 0–10 steps with all commands | Hands-on work |
+| [`03-CONCEPTS.md`](03-CONCEPTS.md) | Fundamentals: VPS, SSH, UFW, Docker, volumes, etc. | You want to understand "why" |
+| [`04-COMMANDS.md`](04-COMMANDS.md) | Full command cheat sheet + explanations | Daily use |
+| [`05-TROUBLESHOOTING.md`](05-TROUBLESHOOTING.md) | Real errors encountered + fixes | When something breaks |
+| [`06-VPS-STATE.md`](06-VPS-STATE.md) | Actual machine state + Traefik issues + deployment options | Before deploying |
+| [`07-CODE-EXPLAINED.md`](07-CODE-EXPLAINED.md) | Code walkthrough file by file / line by line | You want to understand the code |
+| [`08-RESUME.md`](08-RESUME.md) | How to write it on a resume + interview questions | Before applying for jobs |
 
 ---
 
-## เริ่มต้นเร็ว (TL;DR)
+## Quick start (TL;DR)
 
 ```bash
-# บนเครื่องใหม่
+# On a new machine
 git clone https://github.com/pmipheta/shorten_url.git
 cd shorten_url
 cp .env.example .env
-nano .env                 # ใส่รหัสผ่าน
+nano .env                 # enter the passwords
 
-# บน VPS
+# On the VPS
 cd /opt/shorten_url
 docker compose up -d --build
 docker compose ps
 ```
 
-⚠️ **เครื่อง VPS นี้มี Traefik จองพอร์ต 80/443 อยู่** → ต้องอ่าน [`06-VPS-STATE.md`](06-VPS-STATE.md) ก่อน deploy
+⚠️ **Traefik on this VPS already occupies ports 80/443** → read [`06-VPS-STATE.md`](06-VPS-STATE.md) before deploying.
 
 ---
 
-## ข้อมูลโปรเจกต์
+## Project information
 
-| รายการ | ค่า |
+| Item | Value |
 |---|---|
-| ชื่อโปรเจกต์ | shorten.url |
+| Project name | shorten.url |
 | Repo | `https://github.com/pmipheta/shorten_url` (private) |
-| Stack | Node.js 20 + Express, PostgreSQL 16, Redis 7, Traefik (บน VPS), Docker Compose |
+| Stack | Node.js 20 + Express, PostgreSQL 16, Redis 7, Traefik (on the VPS), Docker Compose |
 | VPS | `srv1971066` (8GB RAM, 4GB swap, 96GB disk) |
-| โดเมน | `shorten.srv1971066.hstgr.cloud` |
-| สถานะ | Phase 1–9 เสร็จ — เว็บออนไลน์, HTTPS, backup, monitoring, CI/CD ครบ |
+| Domain | `shorten.srv1971066.hstgr.cloud` |
+| Status | Phases 1–9 complete — site online, HTTPS, backups, monitoring, and CI/CD all in place |

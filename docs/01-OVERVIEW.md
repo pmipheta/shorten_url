@@ -1,37 +1,37 @@
-# 01 — ภาพรวมโปรเจกต์
+# 01 — Project Overview
 
-## โปรเจกต์คืออะไร
+## What the project is
 
-**shorten.url** — เว็บย่อลิงก์ (URL shortener) แบบ full stack
-สร้างขึ้นเพื่อ **ฝึกและใช้ใส่ resume** โดยเน้นที่ **infrastructure** มากกว่าตัวแอป
+**shorten.url** — a full-stack URL shortener web app.
+Built for **practice and resume use**, with a focus on **infrastructure** rather than the app itself.
 
-แนวคิดหลัก:
+Core idea:
 
-> "ไม่ใช่แค่เขียนโค้ดให้รันได้ แต่ต้องทำให้มันรันได้แบบมืออาชีพ —
-> ปลอดภัย มี HTTPS กู้คืนได้ และ deploy อัตโนมัติ"
+> "It's not just about writing code that runs — it has to run professionally:
+> secure, served over HTTPS, recoverable, and deployed automatically."
 
 ---
 
-## ทำไมเลือกโปรเจกต์นี้
+## Why this project
 
-| เหตุผล | อธิบาย |
+| Reason | Explanation |
 |---|---|
-| ใช้ครบทุก layer | HTTP + DB + cache + reverse proxy + TLS |
-| มีอะไรให้ monitor | `/health` ใช้กับ Uptime Kuma ได้จริง |
-| มีข้อมูลให้ backup | PostgreSQL → ทดสอบ dump/restore ได้ |
-| scope ชัด | ทำเสร็จได้ใน 1–2 วัน ไม่บานปลาย |
-| ต่อยอดได้ | เพิ่ม analytics, auth, rate limit ทีหลัง |
+| Covers every layer | HTTP + DB + cache + reverse proxy + TLS |
+| Something to monitor | `/health` works with Uptime Kuma |
+| Data worth backing up | PostgreSQL → dump/restore can be tested |
+| Clear scope | Finishes in 1–2 days without scope creep |
+| Room to grow | Add analytics, auth, and rate limiting later |
 
 ---
 
-## สถาปัตยกรรม
+## Architecture
 
 ```
                     Internet
                        │
                  ┌─────▼─────┐
-                 │  Traefik  │  ← มีอยู่แล้วบน VPS (จอง 80/443)
-                 │ (host net)│  จัดการ HTTPS ให้อัตโนมัติ
+                 │  Traefik  │  ← already on the VPS (owns 80/443)
+                 │ (host net)│  manages HTTPS automatically
                  └─────┬─────┘
                        │ docker network
             ┌──────────▼───────────┐
@@ -40,43 +40,43 @@
                 │              │
           ┌─────▼─────┐   ┌────▼─────┐
           │ PostgreSQL│   │  Redis   │
-          │  (ถาวร)   │   │  (cache) │
+          │ (persistent)│  │ (cache) │
           └───────────┘   └──────────┘
 
   Traefik        — reverse proxy + Let's Encrypt (auto renew)
-  Uptime Kuma    — monitoring (homelab-uptime-kuma บน VPS)
+  Uptime Kuma    — monitoring (homelab-uptime-kuma on the VPS)
   GitHub Actions — CI/CD
 ```
 
 ---
 
-## เทคโนโลยีที่ใช้
+## Technology stack
 
-| Layer | เทคโนโลยี | หน้าที่ |
+| Layer | Technology | Role |
 |---|---|---|
-| Runtime | Node.js 20 (Alpine) | รัน JavaScript ฝั่ง server |
-| Web framework | Express 4 | routing, middleware |
-| Database | PostgreSQL 16 | เก็บลิงก์ถาวร |
-| Cache | Redis 7 | cache การ redirect |
-| Reverse proxy | Traefik (บน VPS) | รับ traffic, TLS อัตโนมัติผ่าน labels |
-| TLS | Let's Encrypt | HTTPS ฟรี |
-| Container | Docker + Compose v2 | แพ็กและจัดการ service |
-| Monitoring | Uptime Kuma | แจ้งเตือนเมื่อล่ม |
-| CI/CD | GitHub Actions | auto deploy |
-| OS | Ubuntu (VPS) | host |
+| Runtime | Node.js 20 (Alpine) | Server-side JavaScript |
+| Web framework | Express 4 | Routing, middleware |
+| Database | PostgreSQL 16 | Persistent link storage |
+| Cache | Redis 7 | Redirect cache |
+| Reverse proxy | Traefik (on the VPS) | Traffic handling, automatic TLS via labels |
+| TLS | Let's Encrypt | Free HTTPS |
+| Container | Docker + Compose v2 | Packaging and service management |
+| Monitoring | Uptime Kuma | Alerts when the service goes down |
+| CI/CD | GitHub Actions | Automatic deployment |
+| OS | Ubuntu (VPS) | Host |
 
 ---
 
 ## API
 
-| Method | Path | คำอธิบาย | Response |
+| Method | Path | Description | Response |
 |---|---|---|---|
-| GET | `/` | หน้าเว็บย่อลิงก์ | HTML |
-| GET | `/health` | health check | `{status, db, redis}` |
-| POST | `/shorten` | สร้างลิงก์สั้น | `{code, short}` |
-| GET | `/:code` | redirect | 302 |
+| GET | `/` | Link shortener web page | HTML |
+| GET | `/health` | Health check | `{status, db, redis}` |
+| POST | `/shorten` | Create a short link | `{code, short}` |
+| GET | `/:code` | Redirect | 302 |
 
-ตัวอย่าง:
+Example:
 
 ```bash
 curl -X POST https://s.example.com/shorten \
@@ -87,60 +87,60 @@ curl -X POST https://s.example.com/shorten \
 
 ---
 
-## โครงสร้างไฟล์
+## File structure
 
 ```
 shorten_url/
 ├── app/
 │   ├── package.json
 │   ├── package-lock.json
-│   └── server.js              ← backend + frontend ทั้งหมด
+│   └── server.js              ← all backend + frontend code
 ├── scripts/backup.sh          ← pg_dump + retention
-├── docs/                      ← ชุดเอกสารนี้
+├── docs/                      ← this documentation set
 ├── .github/workflows/ci.yml    ← CI + deploy (runner + GHCR)
 ├── .github/workflows/rollback.yml
 ├── Dockerfile                 ← multi-stage, non-root
 ├── docker-compose.yml
 ├── .dockerignore
 ├── .gitignore
-├── .gitattributes             ← บังคับ LF
+├── .gitattributes             ← enforces LF
 ├── .env.example
-├── .env                       ← ไม่ขึ้น Git
+├── .env                       ← not tracked by Git
 └── README.md
 ```
 
 ---
 
-## สถานะปัจจุบัน (อัปเดต 2026-12-12)
+## Current status (updated 2026-12-12)
 
-| Phase | รายละเอียด | สถานะ |
+| Phase | Details | Status |
 |---|---|---|
-| 0 | เตรียม VPS, SSH key | ✅ |
-| 1 | Hardening: user, SSH, UFW, fail2ban, swap | ✅ ครบ |
-| 2 | ติดตั้ง Docker + Compose | ✅ |
-| 3 | เขียนแอป + push GitHub | ✅ (commit `516bf4d`) |
-| 4 | Deploy บน VPS | ✅ (`shorten-app-1` healthy, 2026-12-12) |
-| 5 | Reverse proxy / domain | ✅ Traefik + labels + DNS พร้อม |
-| 6 | HTTPS | ✅ cert ออกอัตโนมัติ, HTTP→HTTPS redirect ทำงาน |
-| 7 | Monitoring | ✅ Kuma monitor `shorten.url` ทุก 60 วิ |
-| 8 | Backup + cron | ✅ cron ตี 3 + ทดสอบ restore ผ่าน |
-| 9 | CI/CD | ✅ ทดสอบ auto-deploy ผ่าน (push → VPS อัปเดตเอง) |
-| 10 | Polish + README/docs | ✅ docs ปรับเป็น Traefik ครบ |
+| 0 | VPS setup, SSH key | ✅ |
+| 1 | Hardening: user, SSH, UFW, fail2ban, swap | ✅ Complete |
+| 2 | Install Docker + Compose | ✅ |
+| 3 | Write the app + push to GitHub | ✅ (commit `516bf4d`) |
+| 4 | Deploy on the VPS | ✅ (`shorten-app-1` healthy, 2026-12-12) |
+| 5 | Reverse proxy / domain | ✅ Traefik + labels + DNS ready |
+| 6 | HTTPS | ✅ Certificate issued automatically, HTTP→HTTPS redirect working |
+| 7 | Monitoring | ✅ Kuma monitor `shorten.url` every 60s |
+| 8 | Backup + cron | ✅ 3 AM cron + restore test passed |
+| 9 | CI/CD | ✅ Auto-deploy tested (push → VPS updates itself) |
+| 10 | Polish + README/docs | ✅ Docs fully updated for Traefik |
 
 ---
 
-## การตัดสินใจเรื่อง reverse proxy (2026-12-12)
+## Reverse proxy decision (2026-12-12)
 
-เลือก **ทางที่ 2: ใช้ Traefik ที่มีอยู่บน VPS** (ไม่หยุด/ไม่แตะ service เดิม)
+Chose **Option 2: use the existing Traefik on the VPS** (without stopping or touching existing services).
 
-สิ่งที่ inspect แล้วพบ:
+What inspection revealed:
 
-| รายการ | ค่าจริง |
+| Item | Actual value |
 |---|---|
-| Traefik network mode | `host` (ไม่ต้อง join network) |
-| EntryPoint | `websecure` (:443), `web` (:80 + redirect) |
+| Traefik network mode | `host` (does not need to join a network) |
+| EntryPoints | `websecure` (:443), `web` (:80 + redirect) |
 | CertResolver | `letsencrypt` (HTTP-01 challenge) |
-| exposedByDefault | `false` → ต้องใส่ `traefik.enable=true` |
-| โดเมน | `shorten.srv1971066.hstgr.cloud` (DNS ชี้แล้ว) |
+| exposedByDefault | `false` → must set `traefik.enable=true` |
+| Domain | `shorten.srv1971066.hstgr.cloud` (DNS already points to the VPS) |
 
-รายละเอียดผล inspect ทั้งหมดอยู่ใน [`06-VPS-STATE.md`](06-VPS-STATE.md) หัวข้อ 8
+Full inspection results are in [`06-VPS-STATE.md`](06-VPS-STATE.md), section 8.

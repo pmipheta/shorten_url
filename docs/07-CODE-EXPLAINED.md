@@ -1,23 +1,23 @@
-# 07 — อธิบายโค้ดทั้งหมด
+# 07 — Code Walkthrough
 
 ---
 
-## ภาพรวม
+## Overview
 
-| ไฟล์ | ภาษา | หน้าที่ |
+| File | Language | Purpose |
 |---|---|---|
-| `app/server.js` | JavaScript (Node.js) | backend + หน้าเว็บ |
-| `app/package.json` | JSON | dependency + `type: module` |
-| `Dockerfile` | Dockerfile | สร้าง image (multi-stage) |
-| `docker-compose.yml` | YAML | นิยาม 3 services + Traefik labels |
+| `app/server.js` | JavaScript (Node.js) | Backend + web page |
+| `app/package.json` | JSON | Dependencies + `type: module` |
+| `Dockerfile` | Dockerfile | Builds the image (multi-stage) |
+| `docker-compose.yml` | YAML | Defines 3 services + Traefik labels |
 | `scripts/backup.sh` | Bash | pg_dump + retention |
-| `.env` | dotenv | secrets (ไม่ commit) |
+| `.env` | dotenv | Secrets (not committed) |
 
-**เป็น Web Application** (ไม่ใช่ mobile/desktop app) — มี server + database + logic
+**It is a web application** (not a mobile/desktop app) — it has a server, database, and business logic.
 
 ---
 
-## 1. `app/server.js` — อธิบายทีละส่วน
+## 1. `app/server.js` — Section by section
 
 ### 1.1 Imports
 
@@ -25,12 +25,12 @@
 import express from "express";   // web framework
 import pg from "pg";             // PostgreSQL client
 import Redis from "ioredis";     // Redis client
-import { nanoid } from "nanoid"; // สร้างรหัสสุ่ม
+import { nanoid } from "nanoid"; // generates random codes
 ```
 
-`"type": "module"` ใน package.json → ใช้ ESM (`import`) แทน `require`
+`"type": "module"` in package.json → uses ESM (`import`) instead of `require`.
 
-### 1.2 ตั้งค่า
+### 1.2 Setup
 
 ```js
 const app = express();
@@ -39,11 +39,11 @@ app.use(express.json({ limit: "16kb" }));
 app.use(express.urlencoded({ extended: false, limit: "16kb" }));
 ```
 
-| บรรทัด | ทำไม |
+| Line | Why |
 |---|---|
-| `trust proxy 1` | อยู่หลัง reverse proxy → อ่าน `X-Forwarded-Proto` ได้ (รู้ว่า https) |
-| `express.json()` | แปลง body JSON → `req.body` |
-| `limit 16kb` | กัน request ยักษ์ |
+| `trust proxy 1` | Behind a reverse proxy → can read `X-Forwarded-Proto` (knows it's HTTPS) |
+| `express.json()` | Parses JSON bodies into `req.body` |
+| `limit 16kb` | Prevents giant requests |
 
 ### 1.3 Connection Pool
 
@@ -55,7 +55,7 @@ const pool = new pg.Pool({
 });
 ```
 
-**Pool vs Client:** Pool เปิด connection หลายตัวใช้ซ้ำ → รองรับ request พร้อมกัน
+**Pool vs Client:** a pool opens several connections and reuses them → handles concurrent requests.
 
 ### 1.4 Redis — fail fast
 
@@ -67,11 +67,11 @@ const redis = new Redis(process.env.REDIS_URL, {
 redis.on("error", (e) => console.error("[redis]", e.message));
 ```
 
-| option | ทำไม |
+| Option | Why |
 |---|---|
-| `enableOfflineQueue: false` | Redis ล่ม → ไม่ต่อคิวค้าง |
-| `maxRetriesPerRequest: 1` | fail เร็ว แล้ว fallback DB |
-| `.on("error")` | **ขาดไม่ได้** — ถ้าไม่ดัก Node จะ crash |
+| `enableOfflineQueue: false` | If Redis goes down → don't queue requests indefinitely |
+| `maxRetriesPerRequest: 1` | Fail fast, then fall back to the DB |
+| `.on("error")` | **Mandatory** — Node will crash if unhandled |
 
 ### 1.5 Validate URL
 
@@ -84,19 +84,19 @@ function isHttpUrl(value) {
 }
 ```
 
-กัน `javascript:`, `file:`, `data:` → ลด XSS / SSRF
+Blocks `javascript:`, `file:`, `data:` → reduces XSS / SSRF.
 
-### 1.6 หน้าเว็บ (LANDING_PAGE)
+### 1.6 Web page (LANDING_PAGE)
 
-HTML + CSS + JS ฝังใน template literal
+HTML + CSS + JS embedded in a template literal.
 
-**จุดสำคัญ (XSS):**
+**Key point (XSS):**
 
 ```js
-// ❌ อันตราย
+// ❌ Dangerous
 out.innerHTML = data.short;
 
-// ✅ ปลอดภัย
+// ✅ Safe
 link.textContent = data.short;
 ```
 
@@ -112,12 +112,12 @@ res.type("html").send(LANDING_PAGE);
 const checks = { db: false, redis: false };
 try { await pool.query("SELECT 1"); checks.db = true; } catch {}
 try { await redis.ping(); checks.redis = true; } catch {}
-const ok = checks.db;           // DB จำเป็น, Redis ไม่
+const ok = checks.db;           // DB is required, Redis is not
 res.status(ok ? 200 : 503).json({ ... });
 ```
 
-- DB ล่ม → 503 → Docker restart / Kuma แจ้งเตือน
-- Redis ล่ม → ยัง 200 (fallback DB ได้)
+- DB down → 503 → Docker restarts it / Kuma alerts
+- Redis down → still 200 (the DB fallback works)
 
 #### `POST /shorten`
 ```js
@@ -127,7 +127,7 @@ if (!isHttpUrl(url)) return res.status(400).json({ error: "..." });
 if (url.length > 2048) return res.status(400).json({ error: "..." });
 ```
 
-**SQL injection — ต้อง parameterized:**
+**SQL injection — must use parameterized queries:**
 
 ```js
 // ❌
@@ -137,7 +137,7 @@ pool.query(`INSERT ... '${url}'`);
 pool.query("INSERT INTO links (code, url) VALUES ($1, $2)", [code, url]);
 ```
 
-**รหัสซ้ำ:**
+**Duplicate codes:**
 ```js
 for (let i = 0; i < 5; i++) {
   const code = nanoid(7);
@@ -145,13 +145,13 @@ for (let i = 0; i < 5; i++) {
   catch (e) { if (e.code === "23505") continue; throw e; }
 }
 ```
-`23505` = PostgreSQL unique violation
+`23505` = PostgreSQL unique violation.
 
 #### `GET /:code` — cache-aside
 
 ```
 1. Redis get
-2. ถ้าไม่มี → SELECT จาก DB
+2. If missing → SELECT from the DB
 3. set Redis EX 3600
 4. redirect 302
 ```
@@ -159,13 +159,13 @@ for (let i = 0; i < 5; i++) {
 ```js
 if (!/^[A-Za-z0-9_-]{1,32}$/.test(code)) return res.status(400).send(...);
 ```
-กัน path traversal / ตัวอักษรพิเศษ
+Blocks path traversal / special characters.
 
-**302 ไม่ใช่ 301** — 301 ถูก browser cache ทำให้เปลี่ยน target ไม่ได้
+**302, not 301** — a 301 would be cached by the browser, making the target impossible to change.
 
 #### 404 fallback
 ```js
-app.use((_req, res) => res.status(404).send("ไม่พบหน้าที่ต้องการ"));
+app.use((_req, res) => res.status(404).send("Page not found"));
 ```
 
 ### 1.8 initDatabase — retry
@@ -177,7 +177,7 @@ for (let i = 1; i <= 30; i++) {
 }
 ```
 
-กันกรณี app start ก่อน DB พร้อม
+Handles the case where the app starts before the DB is ready.
 
 ### 1.9 Graceful shutdown
 
@@ -185,12 +185,12 @@ for (let i = 1; i <= 30; i++) {
 process.on("SIGTERM", () => shutdown("SIGTERM"));
 ```
 
-- หยุดรับ request ใหม่
-- รอ request ค้างทำเสร็จ
-- ปิด pool + redis
-- exit 0
+- Stop accepting new requests
+- Wait for in-flight requests to finish
+- Close the pool and Redis
+- Exit 0
 
-**ต้องใช้ `CMD ["node", "server.js"]` (exec form)** ไม่งั้น SIGTERM ไม่ถึง Node
+**Must use `CMD ["node", "server.js"]` (exec form)**; otherwise SIGTERM never reaches Node.
 
 ---
 
@@ -212,32 +212,32 @@ EXPOSE 3000
 CMD ["node", "server.js"]
 ```
 
-| บรรทัด | ทำไม |
+| Line | Why |
 |---|---|
-| `AS deps` (multi-stage) | image สุดท้ายไม่มีเครื่องมือ build |
-| `COPY package*.json` ก่อน | layer cache — แก้โค้ดไม่ต้อง `npm ci` ใหม่ |
-| `npm ci` | ใช้ lock file ตรงเป๊ะ |
-| `--omit=dev` | ไม่เอา devDependencies |
-| `USER node` | non-root |
-| `EXPOSE 3000` | metadata เท่านั้น (ไม่เปิดพอร์ตจริง) |
-| exec form `CMD` | รับ SIGTERM ได้ |
+| `AS deps` (multi-stage) | The final image contains no build tooling |
+| `COPY package*.json` first | Layer cache — code changes don't force a new `npm ci` |
+| `npm ci` | Installs exactly per the lock file |
+| `--omit=dev` | Excludes devDependencies |
+| `USER node` | Non-root |
+| `EXPOSE 3000` | Metadata only (does not actually open a port) |
+| exec-form `CMD` | Receives SIGTERM |
 
-**`.dockerignore`** สำคัญ: กัน `.env`, `node_modules`, `.git` เข้า image
+**`.dockerignore`** matters: it keeps `.env`, `node_modules`, and `.git` out of the image.
 
 ---
 
 ## 3. `docker-compose.yml`
 
-| service | image | หน้าที่ |
+| Service | Image | Purpose |
 |---|---|---|
 | app | build . | Express + Traefik labels |
-| db | postgres:16-alpine | ฐานข้อมูล |
-| redis | redis:7-alpine | cache |
+| db | postgres:16-alpine | Database |
+| redis | redis:7-alpine | Cache |
 
-> reverse proxy ไม่ได้อยู่ใน compose นี้ — ใช้ **Traefik ที่รันอยู่บน VPS** (`/docker/traefik`)
-> ส่วน monitoring ใช้ **homelab-uptime-kuma** ที่มีอยู่แล้ว
+> The reverse proxy is not part of this compose project — it uses **Traefik already running on the VPS** (`/docker/traefik`).
+> Monitoring uses the existing **homelab-uptime-kuma**.
 
-จุดสำคัญ:
+Key points:
 
 ```yaml
 restart: unless-stopped
@@ -248,25 +248,25 @@ healthcheck:
   test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
 ```
 
-- `$$` = escape `$` ใน compose
-- `depends_on.condition` รอ DB healthy ก่อน start app
+- `$$` = escapes `$` in Compose
+- `depends_on.condition` waits for the DB to become healthy before starting the app
 
-### Volume
+### Volumes
 
 ```yaml
 volumes:
-  - pgdata:/var/lib/postgresql/data   # ข้อมูลถาวร
+  - pgdata:/var/lib/postgresql/data   # persistent data
   - redisdata:/data
 ```
 
-**`docker compose down`** = ข้อมูลอยู่ / **`down -v`** = ลบข้อมูล ⚠️
+**`docker compose down`** preserves data / **`down -v`** deletes it ⚠️
 
 ---
 
-## 4. Traefik labels (แทน `nginx/default.conf`)
+## 4. Traefik labels (replacing `nginx/default.conf`)
 
-reverse proxy ของโปรเจกต์นี้คือ **Traefik ที่รันอยู่บน VPS** — เราไม่ต้องมี nginx/certbot
-ตั้งค่าผ่าน labels บน service `app`:
+This project's reverse proxy is the **Traefik instance already running on the VPS** — no nginx/certbot needed.
+Configured through labels on the `app` service:
 
 ```yaml
 labels:
@@ -277,22 +277,22 @@ labels:
   - "traefik.http.services.shorten.loadbalancer.server.port=3000"
 ```
 
-| label | หน้าที่ |
+| Label | Role |
 |---|---|
-| `traefik.enable=true` | ให้ Traefik สนใจ container นี้ (เพราะ `exposedByDefault=false`) |
-| `routers.shorten.rule` | จับ request ที่ Host ตรงกับโดเมน |
-| `routers.shorten.entrypoints` | รับที่พอร์ต 443 (`websecure`) |
-| `routers.shorten.tls.certresolver` | ขอ cert อัตโนมัติผ่าน ACME resolver ชื่อ `letsencrypt` |
-| `services.shorten.loadbalancer.server.port` | พอร์ต **ภายใน container** (3000) |
+| `traefik.enable=true` | Makes Traefik pay attention to this container (because `exposedByDefault=false`) |
+| `routers.shorten.rule` | Matches requests whose Host equals the domain |
+| `routers.shorten.entrypoints` | Accepts traffic on port 443 (`websecure`) |
+| `routers.shorten.tls.certresolver` | Requests certificates automatically via the ACME resolver named `letsencrypt` |
+| `services.shorten.loadbalancer.server.port` | The port **inside the container** (3000) |
 
-จุดสำคัญ:
+Key points:
 
-- Traefik อยู่ `network_mode: host` → อ่าน label ผ่าน Docker socket แล้วต่อตรงไปที่ IP ของ container
-- certificate ขอ/ต่ออายุอัตโนมัติ (ACME HTTP-01 ผ่านพอร์ต 80) — ไม่ต้องใช้ certbot
-- เปลี่ยนโดเมน = แก้ `Host(...)` แล้ว `docker compose up -d`
-- `X-Forwarded-*` จัดการโดย Traefik; Express ตั้ง `trust proxy` ไว้แล้ว
+- Traefik runs with `network_mode: host` → reads labels via the Docker socket and connects directly to the container IP
+- Certificates are issued and renewed automatically (ACME HTTP-01 on port 80) — no certbot required
+- Changing the domain = edit `Host(...)` and run `docker compose up -d`
+- `X-Forwarded-*` is handled by Traefik; Express already sets `trust proxy`
 
-ทำไมไม่ใช้ nginx: ซ้ำหน้าที่ + แย่งพอร์ต 80/443 กับ Traefik ที่มีอยู่ และต้องดูแล cert เอง
+Why not Nginx: duplicate responsibility, it would compete with the existing Traefik for ports 80/443, and certificates would have to be managed manually.
 
 ---
 
@@ -304,9 +304,9 @@ docker compose exec -T db pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
 find "$BACKUP_DIR" -name 'db-*.sql.gz' -mtime +"$KEEP_DAYS" -delete
 ```
 
-- `-T` = ไม่ allocate TTY (จำเป็นเมื่อ pipe)
-- เก็บ 7 วัน
-- **ต้องทดสอบ restore** — backup ที่ไม่เคย restore = ไม่มี backup
+- `-T` = don't allocate a TTY (required when piping)
+- Keeps backups for 7 days
+- **You must test the restore** — a backup that has never been restored is no backup
 
 ```bash
 gunzip -c backup.sql.gz | docker compose exec -T db psql -U shorten -d shorten
@@ -314,42 +314,42 @@ gunzip -c backup.sql.gz | docker compose exec -T db psql -U shorten -d shorten
 
 ---
 
-## 6. `.env` — ตัวแปร
+## 6. `.env` — variables
 
-| ตัวแปร | ใครใช้ |
+| Variable | Used by |
 |---|---|
-| `POSTGRES_USER/PASSWORD/DB` | container db |
+| `POSTGRES_USER/PASSWORD/DB` | db container |
 | `DATABASE_URL` | app |
 | `REDIS_URL` | app |
 | `PORT` | app |
-| `APP_URL` | app (สร้าง short URL) |
-| `TZ` | ทุก container |
+| `APP_URL` | app (builds the short URL) |
+| `TZ` | all containers |
 
-**hostname `db` / `redis`** = ชื่อ service ใน compose (Docker DNS)
+**Hostnames `db` / `redis`** = service names in compose (Docker DNS).
 
-**ห้ามใช้ `localhost`** — ใน container หมายถึงตัวเอง
+**Never use `localhost`** — inside a container it refers to the container itself.
 
 ---
 
-## 7. สรุปความปลอดภัยในโค้ด
+## 7. Security summary in the code
 
-| จุด | วิธี |
+| Area | Approach |
 |---|---|
 | SQL injection | `$1, $2` |
 | XSS | `textContent` |
-| Open redirect | validate scheme + (ควรเพิ่ม blocklist) |
-| Secret leak | `.env` + gitignore + dockerignore |
-| Container root | `USER node` |
-| Resilient | Redis fallback, DB retry |
+| Open redirect | Scheme validation + (a blocklist should be added) |
+| Secret leaks | `.env` + gitignore + dockerignore |
+| Root container | `USER node` |
+| Resilience | Redis fallback, DB retry |
 | Shutdown | SIGTERM handler |
 | Cache | cache-aside + TTL |
 
-## 8. จุดที่ยังไม่มี (ถ้าจะ production จริง)
+## 8. Not yet implemented (for true production)
 
 - rate limiting
 - authentication
-- analytics (นับคลิก)
+- analytics (click counting)
 - migration tool
-- test
+- tests
 - structured logging
 - Redis password

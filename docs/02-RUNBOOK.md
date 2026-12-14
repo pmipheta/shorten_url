@@ -1,61 +1,61 @@
-# 02 — RUNBOOK: ขั้นตอนตั้งแต่ศูนย์ถึง deploy
+# 02 — RUNBOOK: From zero to deployed
 
-> เอกสารนี้คือลำดับการทำงานจริง (ทำตามได้เลย)
-> ทุกคำสั่งที่แตะระบบ ต้องนำหน้าด้วย `sudo`
+> This is the actual sequence of operations (follow it step by step).
+> Every command that touches the system must be prefixed with `sudo`.
 
 ---
 
-# Phase 0 — เตรียมของ (30 นาที)
+# Phase 0 — Preparation (30 minutes)
 
-## สิ่งที่ต้องมี
+## Prerequisites
 
-- VPS Ubuntu 24.04 LTS (RAM 2GB ขึ้นไป)
-- โดเมน (ถ้าจะทำ HTTPS)
-- SSH key บนเครื่องตัวเอง
+- Ubuntu 24.04 LTS VPS (2GB RAM or more)
+- A domain (if you want HTTPS)
+- An SSH key on your own machine
 
-## ขั้นตอน
+## Steps
 
-### 0.1 สร้าง SSH key (บนเครื่องตัวเอง)
+### 0.1 Generate an SSH key (on your own machine)
 
 ```bash
 ssh-keygen -t ed25519 -C "my-vps"
-# ได้ ~/.ssh/id_ed25519 (private) และ id_ed25519.pub (public)
+# Produces ~/.ssh/id_ed25519 (private) and id_ed25519.pub (public)
 ```
 
-### 0.2 ใส่ public key ให้ VPS
+### 0.2 Add the public key to the VPS
 
-- ตอนสร้าง VPS ใน Hostinger มีช่องให้ใส่ SSH key
-- หรือ login ด้วยรหัสแล้วค่อยเพิ่มทีหลัง
+- Hostinger provides a field for an SSH key when creating the VPS
+- Or log in with a password and add the key afterward
 
-### 0.3 ตั้ง DNS
+### 0.3 Configure DNS
 
-ที่ผู้ให้บริการโดเมน ตั้ง **A record**:
+At your domain provider, create an **A record**:
 
 ```
-s.example.com  →  IP ของ VPS
+s.example.com  →  VPS IP
 ```
 
-รอ propagate 5–30 นาที
+Wait 5–30 minutes for propagation.
 
-## ✅ เช็ค
+## ✅ Check
 ```bash
-ssh root@YOUR_VPS_IP      # เข้าได้โดยไม่ถามรหัส
+ssh root@YOUR_VPS_IP      # connects without asking for a password
 ```
 
 ---
 
-# Phase 1 — Hardening (45 นาที)
+# Phase 1 — Hardening (45 minutes)
 
-## 1.1 อัปเดตระบบ
+## 1.1 Update the system
 
 ```bash
 sudo apt update && sudo apt upgrade -y
 sudo apt install -y curl git ufw fail2ban unzip
 ```
 
-**ทำไม:** `apt update` = รีเฟรชสารบัญแพ็กเกจ / `apt upgrade` = อัปเกรดจริง (ปิดช่องโหว่)
+**Why:** `apt update` refreshes the package index / `apt upgrade` installs the updates (closes vulnerabilities).
 
-## 1.2 สร้าง user ใหม่
+## 1.2 Create a new user
 
 ```bash
 adduser deployer
@@ -63,16 +63,16 @@ usermod -aG sudo deployer
 rsync --archive --chown=deployer:deployer ~/.ssh /home/deployer
 ```
 
-**ทำไม:** ไม่ใช้ root ประจำวัน (least privilege + audit log)
-`-a` = append (ต้องมี ไม่งั้น group เดิมหาย)
+**Why:** don't use root for day-to-day work (least privilege + audit logging).
+`-a` = append (required, otherwise existing groups are lost).
 
-## 1.3 ปิด root login + password login
+## 1.3 Disable root login + password login
 
 ```bash
 sudo nano /etc/ssh/sshd_config
 ```
 
-แก้เป็น:
+Change to:
 ```
 PermitRootLogin no
 PasswordAuthentication no
@@ -80,18 +80,18 @@ PubkeyAuthentication yes
 ```
 
 ```bash
-sudo sshd -t              # เช็ค syntax
+sudo sshd -t              # check syntax
 sudo systemctl restart ssh
 ```
 
-> ⚠️ เปิด terminal ที่สองค้างไว้ก่อนทำ และเตรียม VPS console ไว้กู้
-> ⚠️ เช็ค `/etc/ssh/sshd_config.d/*.conf` ด้วย — อาจ override ค่า
+> ⚠️ Keep a second terminal open before doing this, and have the VPS console ready for recovery.
+> ⚠️ Check `/etc/ssh/sshd_config.d/*.conf` as well — those files may override these values.
 
-**เช็ค:**
+**Check:**
 ```bash
 sudo sshd -T | grep -E 'permitrootlogin|passwordauthentication'
-ssh deployer@IP     # ✅ ต้องเข้าได้
-ssh root@IP         # ❌ ต้องถูกปฏิเสธ
+ssh deployer@IP     # ✅ must succeed
+ssh root@IP         # ❌ must be denied
 ```
 
 ## 1.4 Firewall (UFW)
@@ -99,15 +99,15 @@ ssh root@IP         # ❌ ต้องถูกปฏิเสธ
 ```bash
 sudo ufw default deny incoming
 sudo ufw default allow outgoing
-sudo ufw allow OpenSSH        # ⭐ ต้องก่อน enable
+sudo ufw allow OpenSSH        # ⭐ must come before enable
 sudo ufw allow 80/tcp
 sudo ufw allow 443/tcp
 sudo ufw --force enable
 sudo ufw status verbose
 ```
 
-> ⚠️ `ufw default ...` ไม่แสดงใน `ufw show added` (เป็น policy ไม่ใช่ rule)
-> ดู policy ได้จาก `sudo grep DEFAULT_ /etc/default/ufw`
+> ⚠️ `ufw default ...` does not appear in `ufw show added` (it is a policy, not a rule).
+> View policies with `sudo grep DEFAULT_ /etc/default/ufw`.
 
 ## 1.5 fail2ban
 
@@ -117,87 +117,87 @@ sudo fail2ban-client status
 sudo fail2ban-client status sshd
 ```
 
-**ทำไม:** แบน IP ที่เดารหัสผิดซ้ำๆ (ลด brute-force)
+**Why:** ban IPs that repeatedly fail password guesses (reduces brute-force attacks).
 
 ## 1.6 Swap
 
 ```bash
-# เช็คก่อนว่ามีอยู่แล้วไหม (สำคัญ! ถ้ามีแล้วข้ามได้)
+# Check first whether swap already exists (important! skip if it does)
 sudo swapon --show
 free -h
 
-# ถ้ายังไม่มี
+# If none exists yet
 sudo fallocate -l 2G /swapfile
 sudo chmod 600 /swapfile
 sudo mkswap /swapfile
 sudo swapon /swapfile
 echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
 
-# ตั้งให้ใช้ RAM ก่อน (ออปชัน)
+# Prefer RAM first (optional)
 echo 'vm.swappiness=10' | sudo tee -a /etc/sysctl.conf
 sudo sysctl -p
 ```
 
-> ⚠️ ถ้าเจอ `fallocate: Text file busy` = **swap ทำงานอยู่แล้ว** ไม่ต้องสร้างใหม่
-> `tee -a` ต้องมี `-a` (ถ้าใช้ `>` จะลบ fstab ทั้งไฟล์ → เครื่องบูตไม่ขึ้น)
+> ⚠️ `fallocate: Text file busy` means **swap is already active**; no need to recreate it.
+> `tee -a` must include `-a` (using `>` would erase all of fstab → the machine will not boot).
 
-## ✅ เช็ค Phase 1
+## ✅ Phase 1 check
 
 ```bash
 whoami                    # deployer
-groups                    # มี sudo, docker
+groups                    # includes sudo, docker
 sudo ufw status           # active
 systemctl is-active fail2ban   # active
-free -h                   # มี Swap
-grep swap /etc/fstab      # มีบรรทัด swap
+free -h                   # shows Swap
+grep swap /etc/fstab      # contains the swap line
 ```
 
 ---
 
-# Phase 2 — ติดตั้ง Docker (15 นาที)
+# Phase 2 — Install Docker (15 minutes)
 
 ```bash
-# วิธีทางการ (แนะนำอ่านก่อนรัน)
+# Official method (reading the script before running it is recommended)
 curl -fsSL https://get.docker.com -o get-docker.sh
 less get-docker.sh
 sudo sh get-docker.sh
 
-# ให้ใช้ docker ได้โดยไม่ต้อง sudo
+# Allow using docker without sudo
 sudo usermod -aG docker $USER
-newgrp docker            # หรือ logout/login
+newgrp docker            # or log out and back in
 
-# เช็ค
+# Verify
 docker --version
 docker compose version
 docker run --rm hello-world
 ```
 
-**ทำไม:** `docker compose` คือหัวใจ — จัดการทุก service ในไฟล์เดียว
+**Why:** `docker compose` is the core — it manages every service from a single file.
 
-> ถ้าเจอ `permission denied ... docker.sock` → `newgrp docker` หรือ login ใหม่
+> If you get `permission denied ... docker.sock` → run `newgrp docker` or log in again.
 
-## ✅ เช็ค Phase 2
+## ✅ Phase 2 check
 
 ```bash
 docker --version              # Docker version ...
 docker compose version        # Docker Compose version v2+ ...
 docker run --rm hello-world   # Hello from Docker!
-groups | grep docker          # มีคำว่า docker
+groups | grep docker          # contains docker
 ```
 
 ---
 
-# Phase 3 — เขียนแอป (เสร็จแล้ว)
+# Phase 3 — Write the app (done)
 
-โค้ดอยู่ใน repo นี้แล้ว ไม่ต้องเขียนใหม่
+The code is already in this repo; no need to rewrite it.
 
 ```
-app/server.js       ← Express + pg + redis + หน้าเว็บ
+app/server.js       ← Express + pg + redis + web page
 app/package.json
 Dockerfile          ← multi-stage + USER node
 ```
 
-ทดสอบ build (บน VPS หรือเครื่องที่มี Docker):
+Test the build (on the VPS or any machine with Docker):
 
 ```bash
 cd /opt/shorten_url
@@ -205,35 +205,35 @@ docker build -t shorten-app .
 docker images | grep shorten
 ```
 
-## ✅ เช็ค Phase 3
+## ✅ Phase 3 check
 
 ```bash
-docker build -t shorten-app .     # ผ่าน
+docker build -t shorten-app .     # succeeds
 ```
 
 ---
 
-# Phase 4 — Deploy บน VPS
+# Phase 4 — Deploy on the VPS
 
-## 4.1 เตรียมโฟลเดอร์ + clone
+## 4.1 Prepare the directory + clone
 
 ```bash
 sudo mkdir -p /opt/shorten_url
 sudo chown -R deployer:deployer /opt/shorten_url
 
-# repo private — ต้องมีสิทธิ์อ่าน (deploy key หรือ token)
+# Private repo — read access is required (deploy key or token)
 git clone https://github.com/pmipheta/shorten_url.git /opt/shorten_url
 cd /opt/shorten_url
 ```
 
-## 4.2 สร้าง .env
+## 4.2 Create .env
 
 ```bash
 cp .env.example .env
 nano .env
 ```
 
-ใส่ค่าจริง (รหัสผ่านต้องตรงกันทั้ง 2 จุด):
+Enter the real values (the password must match in both places):
 
 ```env
 POSTGRES_USER=shorten
@@ -246,19 +246,19 @@ APP_URL=
 TZ=Asia/Bangkok
 ```
 
-สร้างรหัสที่แข็งแรง:
+Generate a strong password:
 ```bash
 openssl rand -base64 32
 ```
 
 ## 4.3 Reverse proxy (Traefik)
 
-บน VPS นี้ Traefik จอง 80/443 อยู่แล้ว → **ใช้ Traefik เป็น reverse proxy**
-`docker-compose.yml` ตั้ง labels ไว้ให้เรียบร้อย (ไม่ต้องมี nginx/certbot)
+Traefik on this VPS already occupies 80/443, so **use Traefik as the reverse proxy**.
+`docker-compose.yml` already has the labels configured (no nginx/certbot needed).
 
-รายละเอียดค่าจริงของ Traefik อยู่ใน [`06-VPS-STATE.md`](06-VPS-STATE.md) หัวข้อ 8
+The actual Traefik configuration is documented in [`06-VPS-STATE.md`](06-VPS-STATE.md), section 8.
 
-## 4.4 รัน
+## 4.4 Start
 
 ```bash
 docker compose up -d --build --remove-orphans
@@ -266,14 +266,14 @@ docker compose ps
 docker compose logs -f app
 ```
 
-## ✅ เช็ค Phase 4
+## ✅ Phase 4 check
 
 ```bash
 docker compose ps                    # app/db/redis Up (db healthy)
-curl -s localhost:3000/health        # ทดสอบตรงในเครื่อง
+curl -s localhost:3000/health        # direct check on the host
 ```
 
-ทดสอบ API:
+Test the API:
 ```bash
 curl -s -X POST http://localhost:3000/shorten \
   -H 'Content-Type: application/json' \
@@ -284,7 +284,7 @@ curl -s -X POST http://localhost:3000/shorten \
 
 # Phase 5 — Domain + Reverse proxy
 
-ใช้ Traefik ที่มีอยู่แล้วบน VPS — ตั้งค่าผ่าน labels ใน `docker-compose.yml`:
+Uses the existing Traefik on the VPS — configured through labels in `docker-compose.yml`:
 
 ```yaml
 labels:
@@ -295,12 +295,12 @@ labels:
   - "traefik.http.services.shorten.loadbalancer.server.port=3000"
 ```
 
-สิ่งที่ต้องมี:
-1. DNS ชี้มาที่ VPS (โดเมนนี้เป็น wildcard อยู่แล้ว)
-2. Traefik มองเห็น Docker (ปกติอยู่แล้ว — ถ้าไม่ ให้ `docker restart traefik-traefik-1`)
-3. ชื่อ router ไม่ซ้ำกับของเดิม (`gitea`, `uptime`, ...)
+Requirements:
+1. DNS points to the VPS (this domain is already a wildcard)
+2. Traefik can see Docker (normally already true — if not, run `docker restart traefik-traefik-1`)
+3. The router name does not collide with existing ones (`gitea`, `uptime`, ...)
 
-## ✅ เช็ค Phase 5
+## ✅ Phase 5 check
 
 ```bash
 curl -sI https://shorten.srv1971066.hstgr.cloud/health
@@ -311,23 +311,23 @@ docker logs traefik-traefik-1 --tail 30
 
 # Phase 6 — HTTPS (Traefik + Let's Encrypt)
 
-ไม่ต้องมี certbot — Traefik ขอ certificate เองเมื่อ router มี
-`tls.certresolver=letsencrypt`
+No certbot required — Traefik requests the certificate itself when a router has
+`tls.certresolver=letsencrypt`.
 
 ```bash
-# ครั้งแรกอาจรอ 10–60 วินาที
+# The first issuance may take 10–60 seconds
 curl -sI https://shorten.srv1971066.hstgr.cloud/health
 
-# ตรวจอายุ certificate
+# Check certificate validity
 echo | openssl s_client -connect shorten.srv1971066.hstgr.cloud:443 \
   -servername shorten.srv1971066.hstgr.cloud 2>/dev/null \
   | openssl x509 -noout -dates
 ```
 
-## ✅ เช็ค Phase 6
+## ✅ Phase 6 check
 
 ```bash
-curl -I https://shorten.srv1971066.hstgr.cloud   # 200 + ไม่มี warning
+curl -I https://shorten.srv1971066.hstgr.cloud   # 200 + no warning
 curl -I http://shorten.srv1971066.hstgr.cloud    # 301 → https
 ```
 
@@ -335,12 +335,12 @@ curl -I http://shorten.srv1971066.hstgr.cloud    # 301 → https
 
 # Phase 7 — Monitoring (Uptime Kuma)
 
-**บน VPS นี้มี Kuma อยู่แล้ว** (`homelab-uptime-kuma`) — ห้ามรันตัวใหม่
+**This VPS already has Kuma** (`homelab-uptime-kuma`) — do not run a new instance.
 
-เข้าใช้งาน: `https://uptime.srv1971066.hstgr.cloud`
-(ถ้าเข้าไม่ได้ ให้ tunnel: `ssh -L 3001:127.0.0.1:3001 deployer@187.53.138.41` แล้วเปิด `http://localhost:3001`)
+Access: `https://uptime.srv1971066.hstgr.cloud`
+(if unreachable, use a tunnel: `ssh -L 3001:127.0.0.1:3001 deployer@187.53.138.41`, then open `http://localhost:3001`)
 
-สร้าง monitor:
+Create a monitor:
 - Type: `HTTP(s)`
 - Friendly Name: `shorten.url`
 - URL: `https://shorten.srv1971066.hstgr.cloud/health`
@@ -349,10 +349,10 @@ curl -I http://shorten.srv1971066.hstgr.cloud    # 301 → https
 - Keyword (optional): `"status":"ok"`
 - Notification: Discord / Telegram / Email
 
-## ✅ เช็ค
+## ✅ Check
 
 ```bash
-docker compose stop app     # Kuma ต้องแจ้งเตือนภายใน 1–2 นาที (ทดสอบแล้ว start กลับ)
+docker compose stop app     # Kuma should alert within 1–2 minutes (tested, then start it again)
 docker compose start app
 ```
 
@@ -369,18 +369,18 @@ chmod +x /opt/shorten_url/scripts/backup.sh
 ls -lh /opt/backups/shorten_url/
 ```
 
-ตั้ง cron (สมมติ VPS ใช้ `Asia/Bangkok`):
+Set up cron (assuming the VPS uses `Asia/Bangkok`):
 
 ```bash
 crontab -e
-# เพิ่ม:
+# Add:
 0 3 * * * /opt/shorten_url/scripts/backup.sh >> /home/deployer/shorten-backup.log 2>&1
 ```
 
-> ถ้า VPS เป็น UTC ให้ใช้ `0 20 * * *` (= ตี 3 ไทย)
-> ตรวจ timezone ด้วย `timedatectl`
+> If the VPS is on UTC, use `0 20 * * *` (= 3 AM Thailand time).
+> Check the timezone with `timedatectl`.
 
-## ทดสอบ restore (ขาดไม่ได้)
+## Restore test (mandatory)
 
 ```bash
 cd /opt/shorten_url
@@ -393,15 +393,15 @@ docker compose exec -T db psql -U shorten -d restore_test -c 'select count(*) fr
 docker compose exec -T db dropdb -U shorten restore_test
 ```
 
-**Offsite (แนะนำ):**
+**Offsite (recommended):**
 
 ```bash
 curl https://rclone.org/install.sh | sudo bash
-rclone config            # ตั้ง remote
+rclone config            # configure the remote
 rclone copy /opt/backups/shorten_url remote:shorten-backups
 ```
 
-## ✅ เช็ค Phase 8
+## ✅ Phase 8 check
 
 ```bash
 ls -lh /opt/backups/shorten_url/
@@ -413,8 +413,8 @@ tail -n 5 /home/deployer/shorten-backup.log
 
 # Phase 9 — CI/CD (GitHub Actions + runner + GHCR)
 
-> **อัปเดต:** ไม่ใช้ SSH deploy แล้ว — เปลี่ยนมาใช้ self-hosted runner
-> (`~/actions-runner-shorten`, ชื่อ `vps-shorten`) และดึง image จาก GHCR
+> **Update:** SSH deploy is no longer used — it has been replaced by a self-hosted runner
+> (`~/actions-runner-shorten`, named `vps-shorten`) that pulls images from GHCR.
 
 ```
 push main
@@ -422,51 +422,51 @@ push main
  │   ├─ npm ci + node --check
  │   ├─ docker build
  │   └─ push ghcr.io/pmipheta/shorten-url:sha-<commit> + :latest
- └─ Deploy (runner vps-shorten บน VPS)
+ └─ Deploy (runner vps-shorten on the VPS)
      ├─ sync compose files → /opt/shorten_url
-     ├─ docker login ghcr.io (GITHUB_TOKEN อัตโนมัติ)
-     ├─ IMAGE_TAG=sha-<commit> ลง .env
+     ├─ docker login ghcr.io (automatic GITHUB_TOKEN)
+     ├─ IMAGE_TAG=sha-<commit> written to .env
      ├─ docker compose pull app
      ├─ docker compose up -d --no-build
-     └─ smoke test https
+     └─ HTTPS smoke test
 ```
 
-## 9.1 secrets ที่ต้องมี
+## 9.1 Required secrets
 
-**ไม่มี** — ใช้ `GITHUB_TOKEN` ที่ GitHub สร้างให้อัตโนมัติ
+**None** — uses the `GITHUB_TOKEN` that GitHub generates automatically.
 
-secrets เก่า `VPS_HOST`, `VPS_USER`, `VPS_SSH_KEY` **ถูกลบแล้ว** และไม่จำเป็นอีก
+The old secrets `VPS_HOST`, `VPS_USER`, `VPS_SSH_KEY` **have been removed** and are no longer needed.
 
-## 9.2 runner บน VPS
+## 9.2 Runner on the VPS
 
 ```bash
-# ดูสถานะ
+# Check status
 pgrep -af actions-runner-shorten
 
-# ดู log
+# View logs
 tail -f ~/actions-runner-shorten/runner.log
 
-# restart
+# Restart
 pkill -f actions-runner-shorten
 cd ~/actions-runner-shorten && setsid nohup ./run.sh >> runner.log 2>&1 &
 ```
 
-## 9.3 rollback
+## 9.3 Rollback
 
-Actions → **Rollback** → Run workflow → ใส่ tag (`sha-<full-sha>`)
+Actions → **Rollback** → Run workflow → enter the tag (`sha-<full-sha>`)
 
-หรือบน VPS:
+Or on the VPS:
 
 ```bash
 cd /opt/shorten_url
-sed -i 's|^IMAGE_TAG=.*|IMAGE_TAG=sha-<commit-เก่า>|' .env
+sed -i 's|^IMAGE_TAG=.*|IMAGE_TAG=sha-<previous-commit>|' .env
 docker compose pull app && docker compose up -d --no-build
 ```
 
-## ✅ เช็ค Phase 9
+## ✅ Phase 9 check
 
 ```bash
-# บน VPS
+# On the VPS
 cd /opt/shorten_url && cat .deployed-sha
 docker inspect --format '{{.Config.Image}}' shorten-app-1
 curl -sI https://shorten.srv1971066.hstgr.cloud/health
@@ -476,9 +476,9 @@ curl -sI https://shorten.srv1971066.hstgr.cloud/health
 
 # Phase 10 — Polish
 
-## Security headers ผ่าน Traefik middleware (ถ้าต้องการ)
+## Security headers via Traefik middleware (optional)
 
-เพิ่ม labels ใน service `app`:
+Add labels to the `app` service:
 
 ```yaml
 labels:
@@ -488,7 +488,7 @@ labels:
   - "traefik.http.routers.shorten.middlewares=sec@docker"
 ```
 
-ถ้าใช้ Nginx (ทางเลือก):
+If using Nginx (alternative):
 
 ```nginx
 add_header X-Frame-Options "SAMEORIGIN" always;
@@ -496,95 +496,95 @@ add_header X-Content-Type-Options "nosniff" always;
 add_header Referrer-Policy "strict-origin-when-cross-origin" always;
 ```
 
-## README ต้องมี
-- architecture diagram
-- screenshot: เว็บ HTTPS, Uptime Kuma, Actions เขียว
-- วิธี deploy / restore
-- trade-offs ที่เลือก
-- ตัวเลขจริง: uptime, เวลา deploy, Lighthouse
+## README requirements
+- Architecture diagram
+- Screenshots: HTTPS site, Uptime Kuma, green Actions
+- Deploy / restore instructions
+- Trade-offs chosen
+- Real numbers: uptime, deploy time, Lighthouse
 
-## อัปเดตระบบสม่ำเสมอ
+## Keep the system updated
 
 ```bash
 sudo apt update && sudo apt upgrade -y
-sudo reboot   # ถ้ามี kernel update
+sudo reboot   # if there is a kernel update
 ```
 
 ---
 
-# ไทม์ไลน์รวม
+# Overall timeline
 
-| Phase | เวลา |
+| Phase | Time |
 |---|---|
-| 0 | 30 นาที |
-| 1 | 45 นาที |
-| 2 | 15 นาที |
-| 3 | 1–2 ชม. |
-| 4 | 30 นาที |
-| 5–6 | 1 ชม. |
-| 7 | 30 นาที |
-| 8 | 45 นาที |
-| 9 | 1 ชม. |
-| 10 | 1–2 ชม. |
-| **รวม** | **~1–2 วัน** |
+| 0 | 30 minutes |
+| 1 | 45 minutes |
+| 2 | 15 minutes |
+| 3 | 1–2 hours |
+| 4 | 30 minutes |
+| 5–6 | 1 hour |
+| 7 | 30 minutes |
+| 8 | 45 minutes |
+| 9 | 1 hour |
+| 10 | 1–2 hours |
+| **Total** | **~1–2 days** |
 
 ---
 
-# Checklist รวม
+# Combined checklist
 
 ```
 Phase 0
-[ ] VPS Ubuntu สร้างเสร็จ
-[ ] SSH key ใส่แล้ว
-[ ] DNS ชี้ IP
+[ ] Ubuntu VPS created
+[ ] SSH key added
+[ ] DNS points to the IP
 
 Phase 1
 [ ] apt upgrade
-[ ] user deployer + sudo
-[ ] SSH key คัดลอกให้ deployer
-[ ] ปิด root login + password login
+[ ] deployer user + sudo
+[ ] SSH key copied to deployer
+[ ] Root login + password login disabled
 [ ] UFW: deny incoming, allow 22/80/443, enable
 [ ] fail2ban active
-[ ] swap มี + fstab
+[ ] Swap present + fstab entry
 
 Phase 2
 [ ] docker --version
 [ ] docker compose version
-[ ] hello-world ผ่าน
+[ ] hello-world passes
 
 Phase 3
-[ ] docker build ผ่าน
+[ ] docker build passes
 
 Phase 4
-[ ] clone repo
-[ ] .env สร้างแล้ว
-[ ] compose up ผ่าน
+[ ] Repo cloned
+[ ] .env created
+[ ] compose up passes
 [ ] /health = ok
-[ ] POST /shorten ผ่าน
+[ ] POST /shorten passes
 
 Phase 5
-[ ] domain ชี้
-[ ] reverse proxy ทำงาน
+[ ] Domain points to the VPS
+[ ] Reverse proxy works
 
 Phase 6
-[ ] HTTPS ใช้งานได้
-[ ] renew --dry-run ผ่าน
+[ ] HTTPS works
+[ ] renew --dry-run passes
 
 Phase 7
-[ ] monitor /health
-[ ] แจ้งเตือนทำงาน
+[ ] /health monitored
+[ ] Alerts work
 
 Phase 8
-[ ] backup รันได้
-[ ] restore ทดสอบแล้ว
-[ ] cron ตั้งแล้ว
+[ ] Backup runs
+[ ] Restore tested
+[ ] Cron configured
 
 Phase 9
-[ ] deploy key
-[ ] secrets
+[ ] Deploy key
+[ ] Secrets
 [ ] push → auto deploy
 
 Phase 10
-[ ] README สมบูรณ์
-[ ] screenshot ครบ
+[ ] README complete
+[ ] Screenshots complete
 ```

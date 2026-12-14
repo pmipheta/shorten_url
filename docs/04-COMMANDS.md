@@ -1,56 +1,56 @@
-# 04 — ชีตคำสั่ง (Command Reference)
+# 04 — Command Reference
 
-> ทุกคำสั่งที่แตะระบบ ต้องนำหน้าด้วย `sudo`
+> Every command that touches the system must be prefixed with `sudo`.
 
 ---
 
-## apt — จัดการแพ็กเกจ
+## apt — package management
 
 ```bash
-sudo apt update                     # รีเฟรชสารบัญแพ็กเกจ (ไม่ติดตั้ง)
-sudo apt upgrade -y                 # อัปเกรดของที่มีอยู่
-sudo apt install -y curl git ufw    # ติดตั้ง
-sudo apt remove <pkg>               # ลบ
-sudo apt autoremove                 # ลบ dependency ที่ไม่ใช้
-apt list --installed | grep nginx   # ดูว่าลงอะไรไว้
+sudo apt update                     # refresh the package index (does not install)
+sudo apt upgrade -y                 # upgrade installed packages
+sudo apt install -y curl git ufw    # install packages
+sudo apt remove <pkg>               # remove a package
+sudo apt autoremove                 # remove unused dependencies
+apt list --installed | grep nginx   # check what is installed
 ```
 
-| flag | ความหมาย |
+| flag | Meaning |
 |---|---|
-| `-y` | ตอบ yes อัตโนมัติ |
+| `-y` | Answer yes automatically |
 
-> `apt update` ≠ `apt upgrade` — ตัวแรกอัปเดตสารบัญ ตัวหลังติดตั้งจริง
-> ต้อง `update` ก่อน `install` เสมอ
+> `apt update` ≠ `apt upgrade` — the first refreshes the index, the second actually installs.
+> Always `update` before `install`.
 
 ---
 
 ## user / group
 
 ```bash
-adduser deployer                       # สร้าง user + home + รหัส
-usermod -aG sudo deployer              # เพิ่มเข้า group sudo (ต้องมี -a)
-usermod -aG docker $USER               # เพิ่มเข้า group docker
-groups                                 # ดู group ของตัวเอง
-id                                     # ดู uid/gid
-whoami                                 # ดูชื่อ user
-passwd                                 # เปลี่ยนรหัสตัวเอง
-sudo passwd root                       # ตั้งรหัส root (ไม่แนะนำ)
-sudo passwd -l root                    # ล็อก root
+adduser deployer                       # create user + home + password
+usermod -aG sudo deployer              # add to the sudo group (must include -a)
+usermod -aG docker $USER               # add to the docker group
+groups                                 # list your own groups
+id                                     # show uid/gid
+whoami                                 # show the current username
+passwd                                 # change your own password
+sudo passwd root                       # set a root password (not recommended)
+sudo passwd -l root                    # lock root
 ```
 
-**จำ:** `-aG` เสมอ ถ้าไม่อยากให้ group เดิมหาย
+**Remember:** always use `-aG` if you don't want to lose existing groups.
 
 ---
 
 ## sudo
 
 ```bash
-sudo command        # รันคำสั่งเดียวด้วยสิทธิ์ root
-sudo -i             # เปิด root shell (login shell) ⭐
-sudo -s             # เปิด root shell (env เดิม)
-sudo su -           # เหมือน sudo -i
-sudo -l             # ดูว่าตัวเองใช้ sudo อะไรได้
-exit                # ออกจาก root shell
+sudo command        # run a single command as root
+sudo -i             # open a root login shell ⭐
+sudo -s             # open a root shell with the existing environment
+sudo su -           # same as sudo -i
+sudo -l             # list what you can run with sudo
+exit                # leave the root shell
 ```
 
 ---
@@ -58,24 +58,24 @@ exit                # ออกจาก root shell
 ## SSH
 
 ```bash
-ssh deployer@IP                        # เชื่อมต่อ
-ssh -i ~/.ssh/key deployer@IP          # ระบุ key
-ssh-keygen -t ed25519 -C "note"        # สร้าง key
-ssh-copy-id deployer@IP                # คัดลอก public key
+ssh deployer@IP                        # connect
+ssh -i ~/.ssh/key deployer@IP          # specify a key
+ssh-keygen -t ed25519 -C "note"        # generate a key
+ssh-copy-id deployer@IP                # copy a public key
 ssh -L 3001:127.0.0.1:3001 user@IP     # port forwarding (tunnel)
-ssh -t deployer@IP "sudo -i"           # ขอ root shell ทางเดียว
-scp -r ./folder deployer@IP:/path      # คัดลอกโฟลเดอร์
+ssh -t deployer@IP "sudo -i"           # request a root shell in one step
+scp -r ./folder deployer@IP:/path      # copy a folder
 rsync -avz --exclude node_modules ./ user@IP:/path
 ```
 
-### ไฟล์ config
+### Config files
 
 ```bash
 sudo nano /etc/ssh/sshd_config
-sudo sshd -t                                    # เช็ค syntax
+sudo sshd -t                                    # check syntax
 sudo systemctl restart ssh
-sudo sshd -T | grep permitrootlogin             # ดูค่าที่มีผลจริง
-cat ~/.ssh/authorized_keys                      # ดู public key ที่อนุญาต
+sudo sshd -T | grep permitrootlogin             # show effective settings
+cat ~/.ssh/authorized_keys                      # list allowed public keys
 ```
 
 ---
@@ -83,31 +83,31 @@ cat ~/.ssh/authorized_keys                      # ดู public key ที่อ
 ## UFW
 
 ```bash
-sudo ufw status                    # ดูสถานะ
+sudo ufw status                    # show status
 sudo ufw status verbose            # + policy + logging
-sudo ufw status numbered           # + เลขลำดับ
-sudo ufw show added                # ดู rule ที่เพิ่ม (ไม่รวม policy)
+sudo ufw status numbered           # + rule numbers
+sudo ufw show added                # list added rules (policies excluded)
 sudo ufw default deny incoming
 sudo ufw default allow outgoing
 sudo ufw allow OpenSSH
 sudo ufw allow 80/tcp
 sudo ufw allow 443/tcp
 sudo ufw allow 8080/tcp
-sudo ufw limit OpenSSH             # จำกัด rate
+sudo ufw limit OpenSSH             # rate-limit
 sudo ufw delete allow 8080/tcp
 sudo ufw --force enable
 sudo ufw disable
-sudo ufw reset                     # ⚠️ ล้างทั้งหมด
+sudo ufw reset                     # ⚠️ clears everything
 sudo ufw app list
 sudo ufw app info OpenSSH
 ```
 
-**เช็ค default policy ตอน inactive:**
+**Check the default policy while inactive:**
 ```bash
 sudo grep -E 'DEFAULT_(INPUT|OUTPUT)_POLICY' /etc/default/ufw
 ```
 
-**เช็คว่าพอร์ตอะไรเปิดจริง:**
+**Check which ports are actually open:**
 ```bash
 sudo ss -tulpn
 sudo ss -tulpn | grep -E ':(80|443|3000|3001)\b'
@@ -133,8 +133,8 @@ sudo journalctl -u fail2ban -n 50 --no-pager
 ## Swap
 
 ```bash
-sudo swapon --show                 # ดู swap ที่เปิด
-free -h                            # ดู RAM + swap
+sudo swapon --show                 # show active swap
+free -h                            # show RAM + swap
 sudo fallocate -l 2G /swapfile
 sudo chmod 600 /swapfile
 sudo mkswap /swapfile
@@ -148,7 +148,7 @@ grep swap /etc/fstab
 
 ---
 
-## systemd / service
+## systemd / services
 
 ```bash
 sudo systemctl status <svc>
@@ -156,7 +156,7 @@ sudo systemctl start <svc>
 sudo systemctl stop <svc>
 sudo systemctl restart <svc>
 sudo systemctl reload <svc>
-sudo systemctl enable <svc>            # เริ่มตอน boot
+sudo systemctl enable <svc>            # start at boot
 sudo systemctl enable --now <svc>      # enable + start
 systemctl is-active <svc>
 systemctl list-units --type=service --state=running
@@ -188,7 +188,7 @@ docker system df
 docker system prune -f
 ```
 
-### Volume
+### Volumes
 
 ```bash
 docker volume ls
@@ -197,7 +197,7 @@ docker volume rm <name>
 sudo du -sh /var/lib/docker/volumes/<name>/_data
 ```
 
-### Network
+### Networks
 
 ```bash
 docker network ls
@@ -205,7 +205,7 @@ docker network inspect <name>
 docker inspect <container> --format '{{range $k,$v := .NetworkSettings.Networks}}{{$k}}{{"\n"}}{{end}}'
 ```
 
-### ดู labels
+### Inspect labels
 
 ```bash
 docker inspect <container> --format '{{json .Config.Labels}}'
@@ -217,7 +217,7 @@ docker inspect <container> --format '{{json .Config.Labels}}'
 
 ```bash
 docker compose version
-docker compose config                 # ตรวจ syntax
+docker compose config                 # validate syntax
 docker compose up -d
 docker compose up -d --build
 docker compose up -d --force-recreate
@@ -227,12 +227,12 @@ docker compose logs --tail=100 app
 docker compose restart app
 docker compose stop
 docker compose start
-docker compose down                   # ข้อมูลอยู่
-docker compose down -v                # ⚠️ ลบ volume
+docker compose down                   # data is preserved
+docker compose down -v                # ⚠️ deletes volumes
 docker compose exec app sh
 docker compose exec db psql -U shorten -d shorten
 
-# Traefik (อยู่นอก compose นี้)
+# Traefik (outside this compose project)
 docker logs traefik-traefik-1 --tail 50
 docker restart traefik-traefik-1
 curl -sI https://shorten.srv1971066.hstgr.cloud/health
@@ -240,14 +240,14 @@ curl -sI https://shorten.srv1971066.hstgr.cloud/health
 
 ---
 
-## PostgreSQL (ใน container)
+## PostgreSQL (inside the container)
 
 ```bash
 docker compose exec db psql -U shorten -d shorten
 
-# ใน psql
-\dt                     # ดูตาราง
-\d links                # โครงสร้างตาราง
+# Inside psql
+\dt                     # list tables
+\d links                # table schema
 SELECT * FROM links;
 SELECT count(*) FROM links;
 \q
@@ -262,7 +262,7 @@ docker compose exec -T db pg_dump -U shorten -d shorten | gzip > backup.sql.gz
 # restore
 gunzip -c backup.sql.gz | docker compose exec -T db psql -U shorten -d shorten
 
-# ดูขนาด
+# check size
 ls -lh backup.sql.gz
 ```
 
@@ -315,13 +315,13 @@ git remote add origin <url>
 git push -u origin main
 git pull
 git log --oneline -5
-git ls-files | grep .env          # ตรวจว่า .env ไม่ถูก track
+git ls-files | grep .env          # verify .env is not tracked
 git check-ignore -v .env
 ```
 
 ---
 
-## ตรวจสุขภาพเครื่อง (one-liner)
+## Machine health check (one-liners)
 
 ```bash
 echo "host: $(hostname)"; echo "user: $(whoami)"; echo "uptime: $(uptime -p)"
@@ -332,7 +332,7 @@ docker ps --format 'table {{.Names}}\t{{.Image}}\t{{.Ports}}'
 
 ---
 
-## ตรวจสถานะโปรเจกต์
+## Project status check
 
 ```bash
 cd /opt/shorten_url
@@ -343,12 +343,12 @@ docker compose logs --tail=50 app
 
 ---
 
-## คำสั่งที่ห้ามใช้บน production
+## Commands never to run in production
 
-| คำสั่ง | อันตราย |
+| Command | Risk |
 |---|---|
-| `docker compose down -v` | ลบ database ทั้งหมด |
-| `sudo ufw reset` | ล้าง firewall ทั้งหมด |
-| `sudo rm -rf /` | ลบทั้งเครื่อง |
-| `usermod -G docker user` | แทนที่ group เดิม (ต้อง `-aG`) |
-| `echo ... > /etc/fstab` | ลบ fstab (ต้อง `>>` หรือ `tee -a`) |
+| `docker compose down -v` | Deletes the entire database |
+| `sudo ufw reset` | Clears the entire firewall |
+| `sudo rm -rf /` | Deletes the whole machine |
+| `usermod -G docker user` | Replaces existing groups (use `-aG`) |
+| `echo ... > /etc/fstab` | Erases fstab (use `>>` or `tee -a`) |
