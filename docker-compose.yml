@@ -18,7 +18,7 @@ services:
     # จึงต้องเปิดใช้และประกาศ label เอง (ดูค่าจริงใน docs/06-VPS-STATE.md)
     labels:
       - "traefik.enable=true"
-      - "traefik.http.routers.shorten.rule=Host(`shorten.srv1971066.hstgr.cloud`)"
+      - "traefik.http.routers.shorten.rule=Host(`shorten.srv1971066.hstgr.cloud`) && !PathPrefix(`/metrics`)"
       - "traefik.http.routers.shorten.entrypoints=websecure"
       - "traefik.http.routers.shorten.tls.certresolver=letsencrypt"
       - "traefik.http.services.shorten.loadbalancer.server.port=3000"

@@ -174,6 +174,18 @@ ssh -L 3001:127.0.0.1:3001 deployer@YOUR_VPS_IP
 
 สร้าง monitor ชี้ไปที่ `https://shorten.srv1971066.hstgr.cloud/health` ทุก 60 วินาที
 
+แอปยังเปิด `/metrics` (Prometheus format) ไว้ให้ stack observability ดึงไปวาดกราฟ:
+
+```text
+http_requests_total{method,route,status}
+http_request_duration_seconds_bucket{...}
+http_requests_in_flight
++ process/nodejs default metrics
+```
+
+`/metrics` ถูกตัดออกจาก Traefik router (`!PathPrefix(`/metrics`)`) จึงเข้าถึงได้เฉพาะ
+ภายใน Docker network เท่านั้น ไม่เปิดสู่ internet
+
 ## CI/CD (GitHub Actions)
 
 ตั้ง secrets ใน repo → Settings → Secrets and variables → Actions:

@@ -2,6 +2,7 @@ import express from "express";
 import pg from "pg";
 import Redis from "ioredis";
 import { nanoid } from "nanoid";
+import { metricsHandler, metricsMiddleware } from "./metrics.js";
 
 const PORT = Number(process.env.PORT || 3000);
 
@@ -9,6 +10,8 @@ const app = express();
 app.set("trust proxy", 1);
 app.use(express.json({ limit: "16kb" }));
 app.use(express.urlencoded({ extended: false, limit: "16kb" }));
+app.use(metricsMiddleware);
+app.get("/metrics", metricsHandler);
 
 const pool = new pg.Pool({
   connectionString: process.env.DATABASE_URL,
