@@ -32,7 +32,16 @@ jobs:
             else
               echo "IMAGE_TAG=${{ inputs.image_tag }}" >> .env
             fi
-            docker compose pull app
+            attempt=0
+            until docker compose pull app; do
+              attempt=$((attempt + 1))
+              if [ "$attempt" -ge 18 ]; then
+                echo "pull failed after $attempt attempts"
+                exit 1
+              fi
+              echo "tag not visible yet ($attempt/18), retrying in 10s"
+              sleep 10
+            done
             docker compose up -d --no-build --remove-orphans
 
       - name: Smoke test
