@@ -1,7 +1,11 @@
 # shorten.url
 
+[![CI](https://github.com/pmipheta/shorten_url/actions/workflows/ci.yml/badge.svg)](https://github.com/pmipheta/shorten_url/actions/workflows/ci.yml)
+
 URL shortener แบบ full stack — Express + PostgreSQL + Redis + Traefik + Docker Compose
 โปรเจกต์สำหรับฝึกและใช้ใส่ resume (self-hosted production stack)
+
+**Container image:** `ghcr.io/pmipheta/shorten-url` (tag `sha-<commit>` / `latest`)
 
 ## 📚 เอกสารประกอบ
 
