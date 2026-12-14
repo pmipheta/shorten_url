@@ -20,7 +20,6 @@ The full documentation set (concepts, runbook, commands, errors, VPS state, inte
 | [docs/05-TROUBLESHOOTING.md](docs/05-TROUBLESHOOTING.md) | Errors + fixes |
 | [docs/06-VPS-STATE.md](docs/06-VPS-STATE.md) | Actual machine state + Traefik |
 | [docs/07-CODE-EXPLAINED.md](docs/07-CODE-EXPLAINED.md) | Code walkthrough |
-| [docs/08-RESUME.md](docs/08-RESUME.md) | Resume + interview |
 
 ## Architecture
 

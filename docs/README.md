@@ -21,7 +21,6 @@ It is designed to be **portable** — clone this repo and read it immediately.
 | [`05-TROUBLESHOOTING.md`](05-TROUBLESHOOTING.md) | Real errors encountered + fixes | When something breaks |
 | [`06-VPS-STATE.md`](06-VPS-STATE.md) | Actual machine state + Traefik issues + deployment options | Before deploying |
 | [`07-CODE-EXPLAINED.md`](07-CODE-EXPLAINED.md) | Code walkthrough file by file / line by line | You want to understand the code |
-| [`08-RESUME.md`](08-RESUME.md) | How to write it on a resume + interview questions | Before applying for jobs |
 
 ---
 
