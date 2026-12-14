@@ -61,41 +61,57 @@ jobs:
 
   deploy:
     name: Deploy image to VPS
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     needs: build
     if: github.ref == 'refs/heads/main'
     concurrency:
       group: shorten-production
       cancel-in-progress: false
     steps:
-      - name: Deploy over SSH
-        uses: appleboy/ssh-action@v1
-        with:
-          host: ${{ secrets.VPS_HOST }}
-          username: ${{ secrets.VPS_USER }}
-          key: ${{ secrets.VPS_SSH_KEY }}
-          script: |
-            set -e
-            cd /opt/shorten_url
-            git pull origin main
-            echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
-            if grep -q '^IMAGE_TAG=' .env; then
-              sed -i "s|^IMAGE_TAG=.*|IMAGE_TAG=sha-${{ github.sha }}|" .env
-            else
-              echo "IMAGE_TAG=sha-${{ github.sha }}" >> .env
+      - uses: actions/checkout@v4
+
+      - name: Sync compose files to the VPS
+        run: |
+          mkdir -p /opt/shorten_url
+          tar -C "$GITHUB_WORKSPACE" \
+            --exclude=.git \
+            --exclude=node_modules \
+            --exclude=app/node_modules \
+            -czf /tmp/shorten.tar.gz .
+          tar -C /opt/shorten_url -xzf /tmp/shorten.tar.gz
+
+      - name: Log in to GHCR
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io \
+            -u "${{ github.actor }}" --password-stdin
+
+      - name: Set image tag
+        run: |
+          cd /opt/shorten_url
+          if grep -q '^IMAGE_TAG=' .env; then
+            sed -i "s|^IMAGE_TAG=.*|IMAGE_TAG=sha-$GITHUB_SHA|" .env
+          else
+            echo "IMAGE_TAG=sha-$GITHUB_SHA" >> .env
+          fi
+          echo "deploying sha-$GITHUB_SHA"
+
+      - name: Deploy
+        run: |
+          cd /opt/shorten_url
+          for attempt in $(seq 1 6); do
+            if docker compose pull app; then
+              break
             fi
-            attempt=0
-            until docker compose pull app; do
-              attempt=$((attempt + 1))
-              if [ "$attempt" -ge 6 ]; then
-                echo "pull failed after $attempt attempts"
-                exit 1
-              fi
-              echo "pull failed ($attempt/6), retrying in 10s"
-              sleep 10
-            done
-            docker compose up -d --no-build --remove-orphans
-            docker image prune -f
+            if [ "$attempt" -eq 6 ]; then
+              echo "pull failed after 6 attempts"
+              exit 1
+            fi
+            echo "pull failed ($attempt/6), retrying in 10s"
+            sleep 10
+          done
+          docker compose up -d --no-build --remove-orphans
+          docker image prune -f
+          echo "sha-$GITHUB_SHA" > .deployed-sha
 
       - name: Smoke test
         run: |
@@ -106,4 +122,6 @@ jobs:
             fi
             sleep 2
           done
+          echo "smoke test failed"
+          docker compose -f /opt/shorten_url/docker-compose.yml logs --tail 40 app || true
           exit 1

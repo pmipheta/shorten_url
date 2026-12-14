@@ -188,15 +188,8 @@ http_requests_in_flight
 
 ## CI/CD (GitHub Actions)
 
-ตั้ง secrets ใน repo → Settings → Secrets and variables → Actions:
-
-| Secret | ค่า |
-|---|---|
-| `VPS_HOST` | IP ของ VPS |
-| `VPS_USER` | `deployer` |
-| `VPS_SSH_KEY` | private key สำหรับ deploy |
-
-จากนั้นทุก `git push` ไป `main` จะ:
+ไม่มี SSH key และไม่ต้องเปิด port 22 — ใช้ **self-hosted runner** บน VPS
+(`~/actions-runner-shorten`, ชื่อ `vps-shorten`) เหมือนโปรเจกต์ infra-map
 
 ```text
 CI (ubuntu-latest)
@@ -205,15 +198,19 @@ CI (ubuntu-latest)
  └─ push → ghcr.io/pmipheta/shorten-url:sha-<commit>, :latest
         │
         ▼
-Deploy (SSH → VPS)
- ├─ git pull
+Deploy (self-hosted runner บน VPS)
+ ├─ sync compose files → /opt/shorten_url
  ├─ docker login ghcr.io
- ├─ IMAGE_TAG=<commit> ลง .env
+ ├─ IMAGE_TAG=sha-<commit> ลง .env
  ├─ docker compose pull app
- └─ docker compose up -d --no-build
+ ├─ docker compose up -d --no-build
+ └─ smoke test ผ่าน https
 ```
 
 VPS ไม่ build เองแล้ว — ใช้ image ที่ CI build และ test ผ่านเท่านั้น
+
+> secrets `VPS_HOST` / `VPS_USER` / `VPS_SSH_KEY` ไม่ได้ใช้แล้ว ลบออกได้
+> (เหลือ `GITHUB_TOKEN` ที่ GitHub ให้มาอัตโนมัติ)
 
 ### Rollback
 
