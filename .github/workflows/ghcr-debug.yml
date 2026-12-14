@@ -1,0 +1,36 @@
+name: GHCR Debug
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  debug:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Debug registry access
+        run: |
+          echo "=== token for pull scope ==="
+          curl -s -u "${{ github.actor }}:${{ secrets.GITHUB_TOKEN }}" \
+            "https://ghcr.io/token?service=ghcr.io&scope=repository:pmipheta/shorten-url:pull" | head -c 300
+          echo
+          docker login ghcr.io -u "${{ github.actor }}" --password-stdin <<< "${{ secrets.GITHUB_TOKEN }}"
+          echo "--- manifest latest"
+          docker manifest inspect ghcr.io/pmipheta/shorten-url:latest > /dev/null 2>&1 && echo OK || echo FAIL
+          echo "--- manifest new tag"
+          docker manifest inspect ghcr.io/pmipheta/shorten-url:sha-afd6b3703a76ef99c03fb9ffb52b2a46a0640183 > /dev/null 2>&1 && echo OK || echo FAIL
+          echo "=== package API ==="
+          curl -s -o /dev/null -w "package_api=%{http_code}\n" \
+            -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/users/pmipheta/packages/container/shorten-url"
+          echo "=== tags via registry API ==="
+          tok=$(curl -s -u "${{ github.actor }}:${{ secrets.GITHUB_TOKEN }}" \
+            "https://ghcr.io/token?service=ghcr.io&scope=repository:pmipheta/shorten-url:pull" \
+            | sed -E 's/.*"token":"([^"]+)".*/\1/')
+          curl -s -H "Authorization: Bearer $tok" \
+            "https://ghcr.io/v2/pmipheta/shorten-url/tags/list" | head -c 600
+          echo
