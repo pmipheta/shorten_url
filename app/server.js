@@ -3,6 +3,7 @@ import pg from "pg";
 import Redis from "ioredis";
 import { nanoid } from "nanoid";
 import { metricsHandler, metricsMiddleware } from "./metrics.js";
+import { formatShortUrl, isValidCode, validateUrlInput } from "./lib.js";
 
 const PORT = Number(process.env.PORT || 3000);
 
@@ -30,15 +31,6 @@ redis.on("error", (error) => {
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-function isHttpUrl(value) {
-  try {
-    const parsed = new URL(value);
-    return parsed.protocol === "http:" || parsed.protocol === "https:";
-  } catch {
-    return false;
-  }
 }
 
 const LANDING_PAGE = `<!doctype html>
@@ -153,17 +145,13 @@ app.get("/health", async (_req, res) => {
 });
 
 app.post("/shorten", async (req, res) => {
-  const url = typeof req.body?.url === "string" ? req.body.url.trim() : "";
+  const validation = validateUrlInput(req.body?.url);
 
-  if (!url) {
-    return res.status(400).json({ error: "ต้องส่ง url มาด้วย" });
+  if (!validation.ok) {
+    return res.status(400).json({ error: validation.error });
   }
-  if (!isHttpUrl(url)) {
-    return res.status(400).json({ error: "url ต้องขึ้นต้นด้วย http:// หรือ https://" });
-  }
-  if (url.length > 2048) {
-    return res.status(400).json({ error: "url ยาวเกินไป" });
-  }
+
+  const url = validation.url;
 
   for (let attempt = 0; attempt < 5; attempt += 1) {
     const code = nanoid(7);
@@ -171,7 +159,7 @@ app.post("/shorten", async (req, res) => {
     try {
       await pool.query("INSERT INTO links (code, url) VALUES ($1, $2)", [code, url]);
       const base = process.env.APP_URL || `${req.protocol}://${req.get("host")}`;
-      return res.status(201).json({ code, short: `${base}/${code}` });
+      return res.status(201).json({ code, short: formatShortUrl(base, code) });
     } catch (error) {
       if (error.code === "23505") continue; // รหัสซ้ำ ลองใหม่
       console.error("[shorten]", error);
@@ -185,7 +173,7 @@ app.post("/shorten", async (req, res) => {
 app.get("/:code", async (req, res) => {
   const { code } = req.params;
 
-  if (!/^[A-Za-z0-9_-]{1,32}$/.test(code)) {
+  if (!isValidCode(code)) {
     return res.status(400).send("รหัสไม่ถูกต้อง");
   }
 

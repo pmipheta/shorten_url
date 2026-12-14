@@ -6,7 +6,8 @@
   "description": "URL shortener with Express, PostgreSQL and Redis",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "test": "node --test ../tests/lib.test.js ../tests/metrics.test.js"
   },
   "engines": {
     "node": ">=20"
