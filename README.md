@@ -9,12 +9,11 @@ A project for practice and for the resume (self-hosted production stack).
 
 ## 📚 Documentation
 
-The full documentation set (concepts, runbook, commands, errors, VPS state, code walkthrough) lives in [`docs/`](docs/README.md).
+The full documentation set (concepts, commands, errors, VPS state, code walkthrough) lives in [`docs/`](docs/README.md).
 
 | File | Contents |
 |---|---|
 | [docs/01-OVERVIEW.md](docs/01-OVERVIEW.md) | Overview + architecture + status |
-| [docs/02-RUNBOOK.md](docs/02-RUNBOOK.md) | Phase 0–10 steps |
 | [docs/03-CONCEPTS.md](docs/03-CONCEPTS.md) | Fundamentals |
 | [docs/04-COMMANDS.md](docs/04-COMMANDS.md) | Command cheat sheet |
 | [docs/05-TROUBLESHOOTING.md](docs/05-TROUBLESHOOTING.md) | Errors + fixes |
@@ -175,12 +174,12 @@ docker compose exec -T db psql -U shorten -d restore_test -c 'select count(*) fr
 docker compose exec -T db dropdb -U shorten restore_test
 ```
 
-Restore into a throwaway database, never directly over the live one; the full runbook is in [docs/02-RUNBOOK.md](docs/02-RUNBOOK.md).
+Restore into a throwaway database, never directly over the live one.
 
 ## Monitoring
 
 Uses the existing `homelab-uptime-kuma` on the VPS (no new instance is run).
-Open its UI at `https://uptime.srv1971066.hstgr.cloud` (see [docs/02-RUNBOOK.md](docs/02-RUNBOOK.md)).
+Open its UI at `https://uptime.srv1971066.hstgr.cloud`.
 Kuma's port 3001 is internal to the container and is not published on the host, so forwarding host `127.0.0.1:3001` does not reach it.
 
 Create a monitor pointing at `https://shorten.srv1971066.hstgr.cloud/health` every 60 seconds.

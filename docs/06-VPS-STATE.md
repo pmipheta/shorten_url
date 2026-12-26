@@ -226,7 +226,7 @@ Add a monitor pointing at:
 https://s.example.com/health
 ```
 
-Open the existing Kuma UI at `https://uptime.srv1971066.hstgr.cloud` (also documented in [`02-RUNBOOK.md`](02-RUNBOOK.md#phase-7--monitoring-uptime-kuma)).
+Open the existing Kuma UI at `https://uptime.srv1971066.hstgr.cloud`.
 Kuma's port 3001 is container-internal and is not published on the host, so tunneling to host `127.0.0.1:3001` does not reach it.
 
 ---

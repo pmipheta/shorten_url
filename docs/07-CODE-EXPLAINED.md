@@ -336,7 +336,7 @@ find "$BACKUP_DIR" -name 'db-*.sql.gz' -mtime +"$KEEP_DAYS" -delete
 gunzip -c backup.sql.gz | docker compose exec -T db psql -U shorten -d restore_test
 ```
 
-The full create → restore → count → drop sequence is in [`02-RUNBOOK.md`](02-RUNBOOK.md#phase-8--backup).
+The full create → restore → count → drop sequence is in the root [README.md](../README.md#backup).
 
 ---
 

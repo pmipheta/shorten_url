@@ -15,7 +15,6 @@ It is designed to be **portable** — clone this repo and read it immediately.
 | File | Contents | Read when |
 |---|---|---|
 | [`01-OVERVIEW.md`](01-OVERVIEW.md) | Project overview, architecture, current status | First time reading |
-| [`02-RUNBOOK.md`](02-RUNBOOK.md) | Phase 0–10 steps with all commands | Hands-on work |
 | [`03-CONCEPTS.md`](03-CONCEPTS.md) | Fundamentals: VPS, SSH, UFW, Docker, volumes, etc. | You want to understand "why" |
 | [`04-COMMANDS.md`](04-COMMANDS.md) | Full command cheat sheet + explanations | Daily use |
 | [`05-TROUBLESHOOTING.md`](05-TROUBLESHOOTING.md) | Real errors encountered + fixes | When something breaks |
