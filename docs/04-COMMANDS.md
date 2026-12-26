@@ -1,6 +1,6 @@
 # 04 — Command Reference
 
-> Every command that touches the system must be prefixed with `sudo`.
+> Commands that modify the host use `sudo`; Docker and `crontab` commands run as `deployer` (the `docker` group).
 
 ---
 
@@ -337,7 +337,7 @@ docker ps --format 'table {{.Names}}\t{{.Image}}\t{{.Ports}}'
 ```bash
 cd /opt/shorten_url
 docker compose ps
-curl -s localhost:8080/health
+curl -s localhost:3000/health
 docker compose logs --tail=50 app
 ```
 

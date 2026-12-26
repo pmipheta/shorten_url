@@ -1,6 +1,6 @@
 # 📚 shorten.url Project Documentation
 
-This documentation set summarizes **everything discussed** — from concepts, project selection, and VPS setup through deployment, fundamentals, commands, real errors encountered, and interview questions.
+This documentation set summarizes **everything discussed** — from concepts, project selection, and VPS setup through deployment, fundamentals, commands, real errors encountered, and a code walkthrough.
 
 It is designed to be **portable** — clone this repo and read it immediately.
 
@@ -33,13 +33,14 @@ cd shorten_url
 cp .env.example .env
 nano .env                 # enter the passwords
 
-# On the VPS
+# On the VPS, after the image is available in GHCR and .env is configured
 cd /opt/shorten_url
-docker compose up -d --build
+docker compose pull app
+docker compose up -d --no-build --remove-orphans
 docker compose ps
 ```
 
-⚠️ **Traefik on this VPS already occupies ports 80/443** → read [`06-VPS-STATE.md`](06-VPS-STATE.md) before deploying.
+⚠️ **Traefik on this VPS already occupies ports 80/443** → read [`06-VPS-STATE.md`](06-VPS-STATE.md) before deploying. The first manual pull also needs a GHCR login and a configured `.env`; see the root [README.md](../README.md#deploy-on-the-vps).
 
 ---
 

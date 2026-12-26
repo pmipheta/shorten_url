@@ -226,11 +226,8 @@ Add a monitor pointing at:
 https://s.example.com/health
 ```
 
-If Kuma is unreachable, use a tunnel:
-```bash
-ssh -L 3001:127.0.0.1:3001 deployer@YOUR_VPS_IP
-# open http://localhost:3001
-```
+Open the existing Kuma UI at `https://uptime.srv1971066.hstgr.cloud` (also documented in [`02-RUNBOOK.md`](02-RUNBOOK.md#phase-7--monitoring-uptime-kuma)).
+Kuma's port 3001 is container-internal and is not published on the host, so tunneling to host `127.0.0.1:3001` does not reach it.
 
 ---
 
@@ -296,7 +293,7 @@ Because Traefik runs in the **host network**, it can already reach every contain
 ```yaml
 labels:
   - "traefik.enable=true"
-  - "traefik.http.routers.shorten.rule=Host(`shorten.srv1971066.hstgr.cloud`)"
+  - "traefik.http.routers.shorten.rule=Host(`shorten.srv1971066.hstgr.cloud`) && !PathPrefix(`/metrics`)"
   - "traefik.http.routers.shorten.entrypoints=websecure"
   - "traefik.http.routers.shorten.tls.certresolver=letsencrypt"
   - "traefik.http.services.shorten.loadbalancer.server.port=3000"
@@ -327,7 +324,7 @@ docker compose ps
 docker compose logs -f app
 ```
 
-> Normally CI/CD handles this automatically (runner `vps-shorten`) — do it manually only for the first deploy.
+> Normally CI/CD handles this automatically (self-hosted runner documented as `vps-shorten`) — do it manually only for the first deploy.
 
 > `--remove-orphans` is necessary because the new compose file removed the `nginx`/`certbot`/`uptime-kuma`
 > services, so leftover containers must be cleaned up.

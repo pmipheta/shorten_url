@@ -15,7 +15,7 @@ Explains the "why" behind everything done in this project.
 | Docker | ❌ | ✅ |
 | Price | Low | Moderate |
 
-**This project needs a VPS** because it runs Docker, manages ports, and installs its own reverse proxy.
+**This project needs a VPS** because it runs Docker, manages host ports, and routes traffic through the existing Traefik reverse proxy.
 
 ---
 
@@ -290,7 +290,7 @@ Traefik reads container labels from the Docker socket and creates routers/servic
 ```yaml
 labels:
   - "traefik.enable=true"
-  - "traefik.http.routers.shorten.rule=Host(`shorten.srv1971066.hstgr.cloud`)"
+  - "traefik.http.routers.shorten.rule=Host(`shorten.srv1971066.hstgr.cloud`) && !PathPrefix(`/metrics`)"
   - "traefik.http.routers.shorten.entrypoints=websecure"
   - "traefik.http.routers.shorten.tls.certresolver=letsencrypt"
   - "traefik.http.services.shorten.loadbalancer.server.port=3000"
@@ -375,7 +375,8 @@ gunzip -c backup.sql.gz | psql ...
 ## 14. CI/CD
 
 ```
-git push → GitHub Actions → SSH into VPS → git pull + compose up
+git push → GitHub Actions CI → build + push image to GHCR
+         → self-hosted runner on VPS → sync checkout + docker compose pull/up
 ```
 
 **Why:** automated deploys, fewer human errors, and a skill companies expect.
@@ -388,11 +389,11 @@ git push → GitHub Actions → SSH into VPS → git pull + compose up
 
 | Principle | How it's applied |
 |---|---|
-| Least privilege | Regular user + sudo, container `USER node` |
+| Least privilege | Regular user + sudo, app container runs as `USER node` |
 | Secrets out of code | `.env` + `.gitignore` + `.dockerignore` |
 | Defense in depth | UFW + fail2ban + key-only SSH |
 | Parameterized queries | `$1, $2` prevent SQL injection |
 | Escape output | `textContent` prevents XSS |
-| Non-root container | `USER node` |
+| Non-root app container | `USER node` in the app Dockerfile |
 | Minimal image | Alpine + multi-stage |
 | Graceful shutdown | SIGTERM + close pool |

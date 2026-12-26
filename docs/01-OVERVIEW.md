@@ -72,9 +72,10 @@ Core idea:
 | Method | Path | Description | Response |
 |---|---|---|---|
 | GET | `/` | Link shortener web page | HTML |
-| GET | `/health` | Health check | `{status, db, redis}` |
+| GET | `/health` | Health check | `{status, db, redis, uptime}` |
 | POST | `/shorten` | Create a short link | `{code, short}` |
 | GET | `/:code` | Redirect | 302 |
+| GET | `/metrics` | Prometheus metrics (excluded from the Traefik router) | text |
 
 Example:
 
@@ -94,9 +95,14 @@ shorten_url/
 ├── app/
 │   ├── package.json
 │   ├── package-lock.json
-│   └── server.js              ← all backend + frontend code
+│   ├── lib.js                 ← URL/code validation + short URL formatting
+│   ├── metrics.js             ← Prometheus metrics middleware + handler
+│   └── server.js              ← Express routes, Redis/DB access, web page
 ├── scripts/backup.sh          ← pg_dump + retention
 ├── docs/                      ← this documentation set
+├── tests/
+│   ├── lib.test.js
+│   └── metrics.test.js
 ├── .github/workflows/ci.yml    ← CI + deploy (runner + GHCR)
 ├── .github/workflows/rollback.yml
 ├── Dockerfile                 ← multi-stage, non-root
@@ -111,7 +117,7 @@ shorten_url/
 
 ---
 
-## Current status (updated 2026-12-12)
+## Current status (updated 2026-12-27)
 
 | Phase | Details | Status |
 |---|---|---|
@@ -125,7 +131,7 @@ shorten_url/
 | 7 | Monitoring | ✅ Kuma monitor `shorten.url` every 60s |
 | 8 | Backup + cron | ✅ 3 AM cron + restore test passed |
 | 9 | CI/CD | ✅ Auto-deploy tested (push → VPS updates itself) |
-| 10 | Polish + README/docs | ✅ Docs fully updated for Traefik |
+| 10 | Polish + README/docs | ✅ Docs aligned with current code, tests, and CI/CD |
 
 ---
 

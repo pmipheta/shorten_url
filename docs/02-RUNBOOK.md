@@ -1,7 +1,7 @@
 # 02 — RUNBOOK: From zero to deployed
 
 > This is the actual sequence of operations (follow it step by step).
-> Every command that touches the system must be prefixed with `sudo`.
+> Commands that modify the host are shown with `sudo`; Docker and `crontab` commands run as `deployer`.
 
 ---
 
@@ -58,9 +58,9 @@ sudo apt install -y curl git ufw fail2ban unzip
 ## 1.2 Create a new user
 
 ```bash
-adduser deployer
-usermod -aG sudo deployer
-rsync --archive --chown=deployer:deployer ~/.ssh /home/deployer
+sudo adduser deployer
+sudo usermod -aG sudo deployer
+sudo rsync --archive --chown=deployer:deployer ~/.ssh /home/deployer
 ```
 
 **Why:** don't use root for day-to-day work (least privilege + audit logging).
@@ -239,6 +239,7 @@ Enter the real values (the password must match in both places):
 POSTGRES_USER=shorten
 POSTGRES_PASSWORD=CHANGE_ME
 POSTGRES_DB=shorten
+IMAGE_TAG=latest
 DATABASE_URL=postgres://shorten:CHANGE_ME@db:5432/shorten
 REDIS_URL=redis://redis:6379
 PORT=3000
@@ -260,8 +261,11 @@ The actual Traefik configuration is documented in [`06-VPS-STATE.md`](06-VPS-STA
 
 ## 4.4 Start
 
+The VPS runs the image built by CI; it does not build locally. Log in to GHCR before the first pull (see [README.md](../README.md#deploy-on-the-vps)).
+
 ```bash
-docker compose up -d --build --remove-orphans
+docker compose pull app
+docker compose up -d --no-build --remove-orphans
 docker compose ps
 docker compose logs -f app
 ```
@@ -289,7 +293,7 @@ Uses the existing Traefik on the VPS — configured through labels in `docker-co
 ```yaml
 labels:
   - "traefik.enable=true"
-  - "traefik.http.routers.shorten.rule=Host(`shorten.srv1971066.hstgr.cloud`)"
+  - "traefik.http.routers.shorten.rule=Host(`shorten.srv1971066.hstgr.cloud`) && !PathPrefix(`/metrics`)"
   - "traefik.http.routers.shorten.entrypoints=websecure"
   - "traefik.http.routers.shorten.tls.certresolver=letsencrypt"
   - "traefik.http.services.shorten.loadbalancer.server.port=3000"
@@ -338,7 +342,7 @@ curl -I http://shorten.srv1971066.hstgr.cloud    # 301 → https
 **This VPS already has Kuma** (`homelab-uptime-kuma`) — do not run a new instance.
 
 Access: `https://uptime.srv1971066.hstgr.cloud`
-(if unreachable, use a tunnel: `ssh -L 3001:127.0.0.1:3001 deployer@187.53.138.41`, then open `http://localhost:3001`)
+(Kuma's port 3001 is container-internal and not published on the host, so a tunnel to host `127.0.0.1:3001` does not reach it)
 
 Create a monitor:
 - Type: `HTTP(s)`
@@ -352,7 +356,12 @@ Create a monitor:
 ## ✅ Check
 
 ```bash
-docker compose stop app     # Kuma should alert within 1–2 minutes (tested, then start it again)
+docker compose stop app
+```
+
+Wait 1–2 minutes for Kuma to alert, then bring the app back:
+
+```bash
 docker compose start app
 ```
 
@@ -414,20 +423,21 @@ tail -n 5 /home/deployer/shorten-backup.log
 # Phase 9 — CI/CD (GitHub Actions + runner + GHCR)
 
 > **Update:** SSH deploy is no longer used — it has been replaced by a self-hosted runner
-> (`~/actions-runner-shorten`, named `vps-shorten`) that pulls images from GHCR.
+> (`~/actions-runner-shorten`, documented as `vps-shorten`) that pulls images from GHCR.
+> Both workflows use the generic `self-hosted` label, so any eligible self-hosted runner on this repository can pick up the job.
 
 ```
 push main
  ├─ CI (ubuntu-latest)
- │   ├─ npm ci + node --check
+ │   ├─ npm ci + node --check + npm test
  │   ├─ docker build
  │   └─ push ghcr.io/pmipheta/shorten-url:sha-<commit> + :latest
- └─ Deploy (runner vps-shorten on the VPS)
-     ├─ sync compose files → /opt/shorten_url
+ └─ Deploy (self-hosted runner on the VPS)
+     ├─ sync full checkout (minus .git/node_modules) → /opt/shorten_url
      ├─ docker login ghcr.io (automatic GITHUB_TOKEN)
      ├─ IMAGE_TAG=sha-<commit> written to .env
      ├─ docker compose pull app
-     ├─ docker compose up -d --no-build
+     ├─ docker compose up -d --no-build --remove-orphans
      └─ HTTPS smoke test
 ```
 
@@ -568,7 +578,7 @@ Phase 5
 
 Phase 6
 [ ] HTTPS works
-[ ] renew --dry-run passes
+[ ] Traefik-issued certificate is valid (no certbot renewal dry-run needed)
 
 Phase 7
 [ ] /health monitored
@@ -580,8 +590,8 @@ Phase 8
 [ ] Cron configured
 
 Phase 9
-[ ] Deploy key
-[ ] Secrets
+[ ] Self-hosted runner registered
+[ ] GITHUB_TOKEN can push/pull GHCR images
 [ ] push → auto deploy
 
 Phase 10
