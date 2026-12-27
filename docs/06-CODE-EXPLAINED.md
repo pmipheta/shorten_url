@@ -1,4 +1,4 @@
-# 07 — Code Walkthrough
+# 06 — Code Walkthrough
 
 ---
 

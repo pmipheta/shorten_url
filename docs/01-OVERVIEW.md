@@ -149,4 +149,4 @@ What inspection revealed:
 | exposedByDefault | `false` → must set `traefik.enable=true` |
 | Domain | `shorten.srv1971066.hstgr.cloud` (DNS already points to the VPS) |
 
-Full inspection results are in [`06-VPS-STATE.md`](06-VPS-STATE.md), section 8.
+Full inspection results are in [`05-VPS-STATE.md`](05-VPS-STATE.md), section 8.

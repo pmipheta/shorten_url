@@ -1,4 +1,4 @@
-# 06 — Actual VPS State + Deployment Options
+# 05 — Actual VPS State + Deployment Options
 
 > Snapshot as of 2026-12-11 (from real command output on host `srv1971066`)
 
@@ -375,4 +375,4 @@ docker logs traefik-traefik-1 --tail 30
 
 A Docker daemon restart caused Traefik to lose its connection to `docker.sock` (mount pointed at the old inode).
 → Symptom: HTTPS 404 + default certificate
-→ Fix: `docker restart traefik-traefik-1` (see [`05-TROUBLESHOOTING.md`](05-TROUBLESHOOTING.md), item 16)
+→ Fix: `docker restart traefik-traefik-1` (see [`04-TROUBLESHOOTING.md`](04-TROUBLESHOOTING.md), item 16)

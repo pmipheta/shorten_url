@@ -15,11 +15,11 @@ It is designed to be **portable** — clone this repo and read it immediately.
 | File | Contents | Read when |
 |---|---|---|
 | [`01-OVERVIEW.md`](01-OVERVIEW.md) | Project overview, architecture, current status | First time reading |
-| [`03-CONCEPTS.md`](03-CONCEPTS.md) | Fundamentals: VPS, SSH, UFW, Docker, volumes, etc. | You want to understand "why" |
-| [`04-COMMANDS.md`](04-COMMANDS.md) | Full command cheat sheet + explanations | Daily use |
-| [`05-TROUBLESHOOTING.md`](05-TROUBLESHOOTING.md) | Real errors encountered + fixes | When something breaks |
-| [`06-VPS-STATE.md`](06-VPS-STATE.md) | Actual machine state + Traefik issues + deployment options | Before deploying |
-| [`07-CODE-EXPLAINED.md`](07-CODE-EXPLAINED.md) | Code walkthrough file by file / line by line | You want to understand the code |
+| [`02-CONCEPTS.md`](02-CONCEPTS.md) | Fundamentals: VPS, SSH, UFW, Docker, volumes, etc. | You want to understand "why" |
+| [`03-COMMANDS.md`](03-COMMANDS.md) | Full command cheat sheet + explanations | Daily use |
+| [`04-TROUBLESHOOTING.md`](04-TROUBLESHOOTING.md) | Real errors encountered + fixes | When something breaks |
+| [`05-VPS-STATE.md`](05-VPS-STATE.md) | Actual machine state + Traefik issues + deployment options | Before deploying |
+| [`06-CODE-EXPLAINED.md`](06-CODE-EXPLAINED.md) | Code walkthrough file by file / line by line | You want to understand the code |
 
 ---
 
@@ -39,7 +39,7 @@ docker compose up -d --no-build --remove-orphans
 docker compose ps
 ```
 
-⚠️ **Traefik on this VPS already occupies ports 80/443** → read [`06-VPS-STATE.md`](06-VPS-STATE.md) before deploying. The first manual pull also needs a GHCR login and a configured `.env`; see the root [README.md](../README.md#deploy-on-the-vps).
+⚠️ **Traefik on this VPS already occupies ports 80/443** → read [`05-VPS-STATE.md`](05-VPS-STATE.md) before deploying. The first manual pull also needs a GHCR login and a configured `.env`; see the root [README.md](../README.md#deploy-on-the-vps).
 
 ---
 
