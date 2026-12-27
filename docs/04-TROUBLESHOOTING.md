@@ -1,4 +1,4 @@
-# 05 — TROUBLESHOOTING: Real Errors Encountered
+# 04 — TROUBLESHOOTING: Real Errors Encountered
 
 Every error here actually occurred while building this project.
 
@@ -169,7 +169,7 @@ ports:
 # Option 2: use Traefik instead (remove nginx + add labels)
 ```
 
-See [`06-VPS-STATE.md`](06-VPS-STATE.md) for details.
+See [`05-VPS-STATE.md`](05-VPS-STATE.md) for details.
 
 > **This project went with Option 2** — the compose file has no nginx/certbot and uses Traefik labels instead.
 

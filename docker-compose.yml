@@ -15,7 +15,7 @@ services:
     ports:
       - "127.0.0.1:3000:3000"
     # Traefik บน VPS รันแบบ network_mode: host + exposedByDefault=false
-    # จึงต้องเปิดใช้และประกาศ label เอง (ดูค่าจริงใน docs/06-VPS-STATE.md)
+    # จึงต้องเปิดใช้และประกาศ label เอง (ดูค่าจริงใน docs/05-VPS-STATE.md)
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.shorten.rule=Host(`shorten.srv1971066.hstgr.cloud`) && !PathPrefix(`/metrics`)"

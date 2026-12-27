@@ -1,4 +1,4 @@
-# 03 — Concepts
+# 02 — Concepts
 
 Explains the "why" behind everything done in this project.
 

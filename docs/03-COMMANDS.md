@@ -1,4 +1,4 @@
-# 04 — Command Reference
+# 03 — Command Reference
 
 > Commands that modify the host use `sudo`; Docker and `crontab` commands run as `deployer` (the `docker` group).
 

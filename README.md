@@ -14,11 +14,11 @@ The full documentation set (concepts, commands, errors, VPS state, code walkthro
 | File | Contents |
 |---|---|
 | [docs/01-OVERVIEW.md](docs/01-OVERVIEW.md) | Overview + architecture + status |
-| [docs/03-CONCEPTS.md](docs/03-CONCEPTS.md) | Fundamentals |
-| [docs/04-COMMANDS.md](docs/04-COMMANDS.md) | Command cheat sheet |
-| [docs/05-TROUBLESHOOTING.md](docs/05-TROUBLESHOOTING.md) | Errors + fixes |
-| [docs/06-VPS-STATE.md](docs/06-VPS-STATE.md) | Actual machine state + Traefik |
-| [docs/07-CODE-EXPLAINED.md](docs/07-CODE-EXPLAINED.md) | Code walkthrough |
+| [docs/02-CONCEPTS.md](docs/02-CONCEPTS.md) | Fundamentals |
+| [docs/03-COMMANDS.md](docs/03-COMMANDS.md) | Command cheat sheet |
+| [docs/04-TROUBLESHOOTING.md](docs/04-TROUBLESHOOTING.md) | Errors + fixes |
+| [docs/05-VPS-STATE.md](docs/05-VPS-STATE.md) | Actual machine state + Traefik |
+| [docs/06-CODE-EXPLAINED.md](docs/06-CODE-EXPLAINED.md) | Code walkthrough |
 
 ## Architecture
 
