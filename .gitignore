@@ -12,6 +12,9 @@ certbot/
 backups/
 data/
 
+# deployment state (preserved on the VPS; not source)
+.deployed-sha
+
 # logs
 *.log
 npm-debug.log*
