@@ -100,7 +100,9 @@ curl -s -X POST http://localhost:3000/shorten \
 curl -I http://localhost:3000/<code>
 ```
 
-## Deploy on the VPS
+## Initial VPS bootstrap (manual, one-time)
+
+Use these steps to prepare a new VPS for the first time. Routine updates after bootstrap are automatic through the self-hosted CI/CD workflow described below.
 
 ```bash
 # 1. On the VPS
@@ -210,6 +212,7 @@ CI (ubuntu-latest)
         │
         ▼
 Deploy (self-hosted runner on the VPS)
+ ├─ fetch/reset /opt/shorten_url to origin/main; clear leftover source files
  ├─ sync full checkout (minus .git/node_modules) → /opt/shorten_url
  ├─ docker login ghcr.io
  ├─ IMAGE_TAG=sha-<commit> written to .env
@@ -255,7 +258,7 @@ docker stats                     # CPU/RAM usage
 - Only the app image sets `USER node` (not root); db/redis use the official images' defaults
 - Only Traefik exposes ports 80/443 — the app port is published only on `127.0.0.1:3000`, and db/redis publish no host ports
 - Redis has no password but is not exposed externally — use `--requirepass` if you want one
-- UFW: only ports 22, 80, and 443 are open
+- The intended public app entry is Traefik on ports 80/443. Docker-published ports can bypass UFW, so audit `docker ps` separately; the app, PostgreSQL and Redis ports must not be published on all interfaces. The VPS is shared with unrelated projects, so host firewall status is not a complete isolation boundary.
 
 ## Troubleshooting
 
