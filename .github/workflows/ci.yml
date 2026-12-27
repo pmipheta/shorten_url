@@ -74,6 +74,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Reset VPS checkout to main before syncing
+        run: |
+          mkdir -p /opt/shorten_url
+          cd /opt/shorten_url
+          git fetch origin main
+          git reset --hard origin/main
+          # Keep ignored runtime state: .env and .deployed-sha.
+          git clean -fd
+
       - name: Sync compose files to the VPS
         run: |
           mkdir -p /opt/shorten_url
